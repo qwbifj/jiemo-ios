@@ -1,0 +1,462 @@
+﻿// SPDX-License-Identifier: GPL-3.0-only
+//
+// 播放页：全屏画面 + 顶部栏 + 中央播放键 + 底部进度/选集 + 竖滑换集。
+//
+import SwiftUI
+
+struct PlayerView: View {
+
+    @ObservedObject var session: PlayerSession
+    @EnvironmentObject private var app: AppState
+
+    @State private var controlsShown = true
+    @State private var hideWorkItem: DispatchWorkItem?
+    @State private var dragOffset: CGFloat = 0
+    @State private var showEpisodes = false
+    @State private var showSpeed = false
+    @State private var scrubbing = false
+    @State private var scrubValue: Double = 0
+
+    private var episodeTitle: String {
+        session.episodes.isEmpty ? session.series.title : "第 \(session.index + 1) 集"
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black.ignoresSafeArea()
+
+                VideoSurface(player: session.engine.player)
+                    .ignoresSafeArea()
+                    .offset(y: dragOffset)
+
+                // 手势层：单击切换控制层，双击播放/暂停，上下滑换集
+                Color.clear
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .gesture(
+                        DragGesture(minimumDistance: 24)
+                            .onChanged { value in
+                                guard !showEpisodes, !showSpeed else { return }
+                                dragOffset = value.translation.height
+                            }
+                            .onEnded { value in
+                                let dy = value.translation.height
+                                let velocity = value.predictedEndTranslation.height
+                                withAnimation(.easeOut(duration: 0.18)) { dragOffset = 0 }
+                                guard abs(dy) > 80 || abs(velocity) > 260 else { return }
+                                if dy < 0 || velocity < -260 {
+                                    session.next()
+                                } else {
+                                    session.previous()
+                                }
+                                showControlsTemporarily()
+                            }
+                    )
+                    .onTapGesture(count: 2) {
+                        session.togglePlay()
+                        if session.playing {
+                            hideControlsSoon()
+                        } else {
+                            showControls()
+                        }
+                    }
+                    .onTapGesture(count: 1) {
+                        if controlsShown {
+                            hideControls()
+                        } else {
+                            showControls()
+                            hideControlsSoon()
+                        }
+                    }
+
+                if session.loading {
+                    VStack(spacing: 12) {
+                        ProgressView().tint(.white)
+                        Text(session.loadingText)
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.txt2)
+                    }
+                }
+
+                if let error = session.errorText {
+                    VStack(spacing: 14) {
+                        Text(error)
+                            .font(.system(size: 14))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+                        HStack(spacing: 12) {
+                            Button("重试") { session.playCurrent() }
+                                .buttonStyle(PlayerPillButtonStyle())
+                            Button("返回") { app.closePlayer() }
+                                .buttonStyle(PlayerPillButtonStyle(filled: false))
+                        }
+                    }
+                }
+
+                VStack {
+                    topBar
+                    Spacer()
+                    if controlsShown && !session.loading {
+                        centerControls
+                    }
+                    Spacer()
+                    bottomPanel(geo: geo)
+                }
+                .opacity(controlsShown ? 1 : 0)
+                .animation(.easeInOut(duration: 0.18), value: controlsShown)
+
+                if showEpisodes {
+                    EpisodePanel(session: session, onClose: { showEpisodes = false })
+                }
+                if showSpeed {
+                    SpeedPanel(current: session.speed,
+                               onPick: { session.setSpeed($0); showSpeed = false },
+                               onClose: { showSpeed = false })
+                }
+            }
+        }
+        .background(Color.black)
+        .statusBar(hidden: true)
+        .onAppear {
+            session.playing = session.engine.isPlaying
+            hideControlsSoon()
+        }
+        .onDisappear {
+            hideWorkItem?.cancel()
+        }
+    }
+
+    // MARK: - 顶部栏
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                app.closePlayer()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 42, height: 42)
+                    .contentShape(Rectangle())
+            }
+
+            Text(episodeTitle)
+                .font(.system(size: 17, weight: .bold))
+                .lineLimit(1)
+
+            Spacer()
+
+            Button {
+                showSpeed = true
+                showControls()
+            } label: {
+                Text(String(format: "%.1fx", session.speed))
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.white.opacity(0.18)))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .background(
+            LinearGradient(colors: [Color.black.opacity(0.8), .clear], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .top)
+        )
+    }
+
+    // MARK: - 中央播放键
+
+    private var centerControls: some View {
+        Button {
+            session.togglePlay()
+            showControls()
+            if session.playing { hideControlsSoon() }
+        } label: {
+            ZStack {
+                Circle().fill(Color.black.opacity(0.35))
+                    .frame(width: 62, height: 62)
+                Image(systemName: session.playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .offset(x: session.playing ? 0 : 2)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - 底部信息 + 进度 + 选集
+
+    private func bottomPanel(geo: GeometryProxy) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if session.duration > 0 {
+                ProgressScrubber(value: session.currentTime,
+                                 total: session.duration,
+                                 onScrub: { scrubbing = true; scrubValue = $0 },
+                                 onEnd: { seconds in
+                                     scrubbing = false
+                                     session.seek(to: seconds)
+                                 })
+            }
+
+            Text(session.series.title)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .onVideoShadow()
+
+            if !session.series.description.isEmpty {
+                Text(session.series.description)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Color.white.opacity(0.92))
+                    .lineLimit(2)
+                    .onVideoShadow(3, dy: 2)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    showEpisodes = true
+                    hideControls()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(episodesLabel)
+                            .font(.system(size: 12.5, weight: .medium))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .frame(height: 40)
+                    .background(Capsule().fill(Color.black.opacity(0.35)))
+                    .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Text("\(formatTime(scrubbing ? scrubValue : session.currentTime)) / \(formatTime(session.duration))")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.4)))
+
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 24)
+        .background(
+            LinearGradient(colors: [.clear, Color.black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+        )
+    }
+
+    private var episodesLabel: String {
+        guard !session.episodes.isEmpty else { return "选集" }
+        return "选集 · 全\(session.episodes.count)集"
+    }
+
+    // MARK: - 控制层显隐
+
+    private func showControls() {
+        hideWorkItem?.cancel()
+        controlsShown = true
+    }
+
+    private func hideControls() {
+        hideWorkItem?.cancel()
+        controlsShown = false
+    }
+
+    private func showControlsTemporarily() {
+        showControls()
+        hideControlsSoon()
+    }
+
+    private func hideControlsSoon() {
+        hideWorkItem?.cancel()
+        let item = DispatchWorkItem { [self] in
+            if session.playing && !showEpisodes && !showSpeed {
+                controlsShown = false
+            }
+        }
+        hideWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: item)
+    }
+}
+
+// MARK: - 进度条
+
+private struct ProgressScrubber: View {
+    let value: Double
+    let total: Double
+    let onScrub: (Double) -> Void
+    let onEnd: (Double) -> Void
+
+    @State private var localValue: Double?
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(1, geo.size.width)
+            let ratio = min(1, max(0, (localValue ?? value) / max(0.1, total)))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.22)).frame(height: 3)
+                Capsule().fill(Theme.brand)
+                    .frame(width: width * ratio, height: 3)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 9, height: 9)
+                    .offset(x: min(width - 9, max(0, width * ratio - 4.5)))
+            }
+            .frame(height: 24)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        let x = min(width, max(0, drag.location.x))
+                        let seconds = Double(x / width) * total
+                        localValue = seconds
+                        onScrub(seconds)
+                    }
+                    .onEnded { drag in
+                        let x = min(width, max(0, drag.location.x))
+                        let seconds = Double(x / width) * total
+                        localValue = nil
+                        onEnd(seconds)
+                    }
+            )
+        }
+        .frame(height: 24)
+    }
+}
+
+// MARK: - 选集面板
+
+private struct EpisodePanel: View {
+    @ObservedObject var session: PlayerSession
+    let onClose: () -> Void
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+
+            VStack(spacing: 0) {
+                HStack {
+                    Text("选集")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.txt2)
+                            .frame(width: 32, height: 32)
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 16)
+                .padding(.bottom, 10)
+
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(Array(session.episodes.enumerated()), id: \.offset) { index, _ in
+                            Button {
+                                session.jump(to: index)
+                                onClose()
+                            } label: {
+                                Text("\(index + 1)")
+                                    .font(.system(size: 13.5, weight: index == session.index ? .bold : .regular))
+                                    .foregroundStyle(index == session.index ? Color.black : Color.white)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 40)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .fill(index == session.index ? Theme.brand : Theme.bgControl)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
+                }
+                .frame(maxHeight: 340)
+            }
+            .background(
+                TopRoundedShape()
+                    .fill(Theme.bgSheet)
+                    .ignoresSafeArea(edges: .bottom)
+            )
+        }
+    }
+}
+
+// MARK: - 倍速面板
+
+private struct SpeedPanel: View {
+    let current: Double
+    let onPick: (Double) -> Void
+    let onClose: () -> Void
+
+    private let speeds: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture(perform: onClose)
+            VStack(spacing: 14) {
+                Text("倍速播放")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.txt2)
+                HStack(spacing: 8) {
+                    ForEach(speeds, id: \.self) { speed in
+                        Button {
+                            onPick(speed)
+                        } label: {
+                            Text(String(format: "%gx", speed))
+                                .font(.system(size: 13.5, weight: speed == current ? .bold : .regular))
+                                .foregroundStyle(speed == current ? Color.black : Color.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 38)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 9)
+                                        .fill(speed == current ? Theme.brand : Theme.bgControl)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.top, 18)
+            .padding(.bottom, 34)
+            .frame(maxWidth: .infinity)
+            .background(
+                TopRoundedShape()
+                    .fill(Theme.bgSheet)
+                    .ignoresSafeArea(edges: .bottom)
+            )
+        }
+    }
+}
+
+private struct PlayerPillButtonStyle: ButtonStyle {
+    var filled = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(filled ? Color.black : Color.white)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 10)
+            .background(
+                Capsule().fill(filled ? Theme.brand : Color.white.opacity(0.16))
+            )
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}

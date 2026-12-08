@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// 第一版界面：品牌页 + 自检面板。
-// 后续替换为首页 / 剧场 / 播放页。
+// 根视图：三个 tab + 底部导航 + 全屏播放层。
+// 不用 NavigationStack —— 播放器实例和列表滚动位置都要一直活着。
 //
 import SwiftUI
 
@@ -9,59 +9,59 @@ struct RootView: View {
     @EnvironmentObject private var app: AppState
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
+        ZStack(alignment: .bottom) {
+            Theme.bgPage.ignoresSafeArea()
 
-            VStack(spacing: 18) {
-                Spacer()
-
-                Text("芥末短剧")
-                    .font(.system(size: 40, weight: .bold))
-                    .foregroundStyle(Color(red: 0.85, green: 0.93, blue: 0.25))
-
-                Text("iOS 版 · 正在移植")
-                    .font(.system(size: 15))
-                    .foregroundStyle(.white.opacity(0.55))
-
-                Text("版本 \(app.versionText)")
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.35))
-
-                Spacer()
-
-                if !app.statusLines.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(app.statusLines, id: \.self) { line in
-                            Text(line)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(.white.opacity(0.75))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    .padding(14)
-                    .background(Color.white.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .padding(.horizontal, 24)
+            Group {
+                switch app.tab {
+                case .home:
+                    HomeView()
+                case .theater:
+                    TheaterView()
+                case .mine:
+                    MineView()
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                Button {
-                    app.runSelfCheck()
-                } label: {
-                    Text("运行自检")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .background(Color(red: 0.85, green: 0.93, blue: 0.25))
-                        .clipShape(Capsule())
-                }
-                .padding(.horizontal, 40)
-                .padding(.bottom, 40)
+            navBar
+
+            if let session = app.playerSession {
+                PlayerView(session: session)
+                    .transition(.opacity)
+                    .zIndex(20)
             }
         }
+        .preferredColorScheme(.dark)
     }
-}
 
-#Preview {
-    RootView().environmentObject(AppState.shared)
+    private var navBar: some View {
+        HStack(spacing: 0) {
+            navItem(.home, icon: "house.fill", title: "首页")
+            navItem(.theater, icon: "play.rectangle.fill", title: "剧场")
+            navItem(.mine, icon: "person.fill", title: "我的")
+        }
+        .frame(height: Theme.navHeight)
+        .background(
+            LinearGradient(colors: [Color.black.opacity(0.95), .black], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+        )
+    }
+
+    private func navItem(_ tab: Tab, icon: String, title: String) -> some View {
+        Button {
+            app.tab = tab
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 18, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 9.5, weight: .medium))
+            }
+            .foregroundStyle(app.tab == tab ? Theme.brand : Theme.txt3)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 }

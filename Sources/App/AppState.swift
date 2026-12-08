@@ -1,15 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// 全局状态（第一版只有自检信息，后续接入 ContentRepository）
+// 全局状态：仓库、本地存储、三个 tab 的列表状态、当前播放会话。
 //
 import Foundation
 import UIKit
+
+enum Tab {
+    case home
+    case theater
+    case mine
+}
+
+/// 一个可下拉刷新的列表状态
+struct FeedState {
+    var items: [Series] = []
+    var page: Int = 0
+    var hasMore: Bool = true
+    var loading: Bool = false
+    var error: String?
+    var loaded = false
+}
 
 @MainActor
 final class AppState: ObservableObject {
     static let shared = AppState()
 
-    @Published var statusLines: [String] = []
+    let repo = ContentRepository()
+    let store = Store.shared
+
+    /// 列表/详情/搜索（4 线程，对照 Android worker）
+    let workQueue = DispatchQueue(label: "com.jiemo.work", qos: .userInitiated, attributes: .concurrent)
+    /// 只给当前集取流（2 线程，避免被预取饿死）
+    let playQueue = DispatchQueue(label: "com.jiemo.play", qos: .userInitiated, attributes: .concurrent)
+
+    @Published var tab: Tab = .home
+    @Published var home = FeedState()
+    @Published var theater = FeedState()
+    @Published var homeType: ContentType = .short
+    @Published var theaterType: ContentType = .short
+    @Published var playerSession: PlayerSession?
 
     private init() {}
 
@@ -20,28 +49,114 @@ final class AppState: ObservableObject {
         return "\(version) (\(build))"
     }
 
-    func runSelfCheck() {
-        var lines: [String] = []
-        lines.append("设备: \(UIDevice.current.model) / iOS \(UIDevice.current.systemVersion)")
-        lines.append("Bundle: \(Bundle.main.bundleIdentifier ?? "?")")
+    // MARK: - 首页
 
-        // 解密核心冒烟测试：喂一段格式正确的伪密钥，只看它能不能走完密钥派生
-        let sample = Self.fakeKeyPayload()
-        do {
-            let key = try MediaCrypto.deriveKey(sample)
-            lines.append("MediaCrypto.deriveKey OK, key=\(key.count) bytes")
-        } catch {
-            lines.append("MediaCrypto.deriveKey 失败: \(error.localizedDescription)")
+    func loadHome(refresh: Bool = false) {
+        guard !home.loading else { return }
+        if !refresh && home.loaded { return }
+        let nextPage = refresh ? 1 : home.page + 1
+        home.loading = true
+        if refresh { home.error = nil }
+
+        let type = homeType
+        workQueue.async { [weak self] in
+            guard let self else { return }
+            do {
+                let page = try self.repo.home(page: nextPage, type: type)
+                DispatchQueue.main.async {
+                    var items = refresh ? page.items : self.home.items + page.items
+                    // 去重（分页之间可能重叠）
+                    var seen = Set<String>()
+                    items = items.filter { seen.insert($0.id).inserted }
+                    self.home.items = items
+                    self.home.page = nextPage
+                    self.home.hasMore = page.hasMore
+                    self.home.loading = false
+                    self.home.loaded = true
+                    self.home.error = nil
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.home.loading = false
+                    self.home.loaded = true
+                    self.home.error = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+                }
+            }
         }
-
-        lines.append("自检完成")
-        statusLines = lines
     }
 
-    /// 造一段能通过 deriveKey 前置检查的 base64 载荷（仅用于冒烟测试）
-    private static func fakeKeyPayload() -> String {
-        var bytes: [UInt8] = [3, 4, 7]              // header：长度 = raw.count - 15
-        bytes.append(contentsOf: Array(repeating: 0x41, count: 64))
-        return Data(bytes).base64EncodedString()
+    func loadMoreHomeIfNeeded(currentItem: Series) {
+        guard let index = home.items.firstIndex(where: { $0.id == currentItem.id }) else { return }
+        if index >= home.items.count - 6, home.hasMore, !home.loading {
+            loadHome()
+        }
+    }
+
+    func switchHomeType(_ type: ContentType) {
+        guard type != homeType else { return }
+        homeType = type
+        home = FeedState()
+        loadHome(refresh: true)
+    }
+
+    func switchTheaterType(_ type: ContentType) {
+        guard type != theaterType else { return }
+        theaterType = type
+        theater = FeedState()
+        loadTheater(refresh: true)
+    }
+
+    func loadMoreTheaterIfNeeded(currentItem: Series) {
+        guard let index = theater.items.firstIndex(where: { $0.id == currentItem.id }) else { return }
+        if index >= theater.items.count - 6, theater.hasMore, !theater.loading {
+            loadTheater()
+        }
+    }
+
+    // MARK: - 剧场（v1 先按站方顺序，排序面板后续补）
+
+    func loadTheater(refresh: Bool = false) {
+        guard !theater.loading else { return }
+        if !refresh && theater.loaded { return }
+        let nextPage = refresh ? 1 : theater.page + 1
+        theater.loading = true
+        let route: Route = theaterType == .comic ? .comicDrama : .realDrama
+        workQueue.async { [weak self] in
+            guard let self else { return }
+            do {
+                let page = try self.repo.routePage(page: nextPage, route: route)
+                DispatchQueue.main.async {
+                    var items = refresh ? page.items : self.theater.items + page.items
+                    var seen = Set<String>()
+                    items = items.filter { seen.insert($0.id).inserted }
+                    self.theater.items = items
+                    self.theater.page = nextPage
+                    self.theater.hasMore = page.hasMore
+                    self.theater.loading = false
+                    self.theater.loaded = true
+                    self.theater.error = nil
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.theater.loading = false
+                    self.theater.loaded = true
+                    self.theater.error = (error as? LocalizedError)?.errorDescription ?? "\(error)"
+                }
+            }
+        }
+    }
+
+    // MARK: - 播放
+
+    func openSeries(_ series: Series) {
+        guard playerSession == nil else { return }
+        let session = PlayerSession(series: series, repo: repo, store: store, playQueue: playQueue)
+        playerSession = session
+        session.start()
+    }
+
+    func closePlayer() {
+        playerSession?.stop()
+        playerSession = nil
     }
 }
