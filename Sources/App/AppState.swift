@@ -42,6 +42,9 @@ final class AppState: ObservableObject {
 
     private init() {}
 
+    /// 调试开关：`-autoplay` 启动后自动打开首页第一部剧（模拟器截图用）
+    private var autoPlayPending = ProcessInfo.processInfo.arguments.contains("-autoplay")
+
     var versionText: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "?"
@@ -74,6 +77,10 @@ final class AppState: ObservableObject {
                     self.home.loading = false
                     self.home.loaded = true
                     self.home.error = nil
+                    if self.autoPlayPending, let first = items.first {
+                        self.autoPlayPending = false
+                        self.openSeries(first)
+                    }
                 }
             } catch {
                 DispatchQueue.main.async {

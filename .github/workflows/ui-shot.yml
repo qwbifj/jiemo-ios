@@ -44,9 +44,14 @@ jobs:
           echo "APP=$APP"
           xcrun simctl install "$UDID" "$APP"
 
-          echo "==== 启动（带 console，崩溃信息会打在下面）===="
-          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama > launch.log 2>&1 &) || true
-          sleep 10
+          echo "==== 启动（带 -autoplay：自动打开首页第一部剧）===="
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -autoplay > launch.log 2>&1 &) || true
+          sleep 7
+          xcrun simctl io "$UDID" screenshot home-1.png
+          sleep 12
+          xcrun simctl io "$UDID" screenshot player-1.png
+          sleep 8
+          xcrun simctl io "$UDID" screenshot player-2.png
           cat launch.log || true
 
           echo "==== 进程是否还活着 ===="
@@ -62,8 +67,6 @@ jobs:
           echo "==== 应用日志 ===="
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "JieMoTV"' --style compact 2>/dev/null | tail -80 || true
 
-          xcrun simctl io "$UDID" screenshot home-1.png
-          sleep 4
           xcrun simctl io "$UDID" screenshot home-2.png
           ls -la *.png launch.log 2>/dev/null || true
 
