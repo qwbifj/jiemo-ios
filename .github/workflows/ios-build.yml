@@ -27,6 +27,24 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Verify signer against pinned oracle
+        run: |
+          if ! ls Sources/Core/Signing/*.swift >/dev/null 2>&1; then
+            echo "签名栈还没移植，跳过黄金样本校验"
+            exit 0
+          fi
+          swiftc -O \
+            Sources/Core/Support/Bytes.swift \
+            Sources/Core/Support/Digests.swift \
+            Sources/Core/Support/AES.swift \
+            Sources/Core/Support/Json.swift \
+            Sources/Core/Support/Http.swift \
+            Sources/Core/Models.swift \
+            Sources/Core/Signing/*.swift \
+            Tests/SignerOracle/main.swift \
+            -o /tmp/signer-oracle
+          /tmp/signer-oracle Tests/signing.json
+
       - name: Generate Xcode project
         run: xcodegen generate
 

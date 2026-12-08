@@ -512,11 +512,11 @@ enum MediaCrypto {
                                             nil, 0, 0, CCModeOptions(kCCModeOptionCTR_BE), &cryptor)
                 }
             }
-            guard createStatus == kCCSuccess, let cryptor else {
+            guard createStatus == 0, let cryptor else {
                 throw CryptoError.message("AES-CTR 初始化失败")
             }
             defer { CCCryptorRelease(cryptor) }
-            var updateStatus: CCCryptorStatus = kCCSuccess
+            var updateStatus: CCCryptorStatus = 0
             data.withUnsafeBufferPointer { db in
                 out.withUnsafeMutableBufferPointer { ob in
                     updateStatus = CCCryptorUpdate(cryptor,
@@ -524,7 +524,7 @@ enum MediaCrypto {
                                                    ob.baseAddress, ob.count, &moved)
                 }
             }
-            guard updateStatus == kCCSuccess else {
+            guard updateStatus == 0 else {
                 throw CryptoError.message("AES-CTR 解密失败")
             }
             var finalMoved = 0
@@ -534,7 +534,7 @@ enum MediaCrypto {
             return out
         }
 
-        guard status == kCCSuccess else { throw CryptoError.message("AES-CBC 解密失败") }
+        guard status == 0 else { throw CryptoError.message("AES-CBC 解密失败") }
         return Array(out[0..<moved])
     }
 }
