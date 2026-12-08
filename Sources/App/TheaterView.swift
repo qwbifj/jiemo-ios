@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 剧场：分类 tab + 排序面板（热度/集数/组合）+ 3 列网格。
 //
@@ -185,9 +185,10 @@ private struct SortPanel: View {
             .background(
                 TopRoundedShape()
                     .fill(Theme.bgSheet)
-                    .ignoresSafeArea(edges: .bottom)
             )
         }
+        .ignoresSafeArea(edges: .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
     private func apply() {

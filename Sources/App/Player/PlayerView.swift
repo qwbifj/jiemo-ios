@@ -690,7 +690,7 @@ private struct MorePanel: View {
                 .ignoresSafeArea()
                 .onTapGesture(perform: onClose)
 
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("更多")
                         .font(.system(size: 16, weight: .bold))
@@ -710,7 +710,7 @@ private struct MorePanel: View {
                             Button {
                                 onQuality(value)
                             } label: {
-                                Text("\(value)P")
+                                Text(String(value) + "P")
                                     .font(.system(size: 13, weight: value == quality ? .bold : .regular))
                                     .foregroundStyle(value == quality ? Color.black : Color.white)
                                     .frame(maxWidth: .infinity)
@@ -741,11 +741,13 @@ private struct MorePanel: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 18)
-            .padding(.top, 18)
-            .padding(.bottom, 34)
+            .padding(.top, 16)
+            .padding(.bottom, 28)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(TopRoundedShape().fill(Theme.bgSheet).ignoresSafeArea(edges: .bottom))
+            .background(TopRoundedShape().fill(Theme.bgSheet))
         }
+        .ignoresSafeArea(edges: .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
     private func toggleRow(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
