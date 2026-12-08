@@ -85,7 +85,7 @@ if detail.episodes.count > 1 {
 log("== 6. 热榜 ==")
 for type in [ContentType.short, ContentType.comic] {
     let hot = repo.rankingList(type: type, force: true)
-    log("rankingList \(type.label): items=\(hot.items.count) totalPages=\(hot.totalPages) updated=\(hot.updatedText)")
+    log("rankingList \(type.label): items=\(hot.items.count) positions=\(hot.positions.count) updated=\(hot.updatedText)")
     for item in hot.items.prefix(3) {
         log("  \(item.id) | \(item.title) | badge=\(item.badge)")
     }
