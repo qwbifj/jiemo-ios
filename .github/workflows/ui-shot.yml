@@ -1,4 +1,4 @@
-name: ui-shot
+﻿name: ui-shot
 
 # 在 macOS runner 的 iOS 模拟器里跑起来截图（验证界面与接口是否正常）。
 on:
@@ -57,8 +57,10 @@ jobs:
           echo "==== 下载管理页 ===="
           xcrun simctl terminate "$UDID" com.jiemo.drama || true
           (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -open-downloads > launch-dl.log 2>&1 &) || true
-          sleep 5
+          sleep 10
           xcrun simctl io "$UDID" screenshot downloads.png
+          sleep 3
+          xcrun simctl io "$UDID" screenshot downloads-2.png
           cat launch-dl.log || true
 
           echo "==== 搜索页 ===="
@@ -97,6 +99,6 @@ jobs:
           name: ui-shots
           path: |
             *.png
-            launch.log
+            launch*.log
           if-no-files-found: warn
           retention-days: 14
