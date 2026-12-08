@@ -303,7 +303,7 @@ final class Signer {
         let bodyMd5 = body.map { md5($0) } ?? [UInt8](repeating: 0, count: 16)
         let query = Array(substringAfterQuestionMark(url).utf8)
         let querySm3 = sm3(query)
-        let queryBodyTs = hashF13(querySm3, bodyMd5, ts32)
+        let queryBodyTs = hashF13(querySm3, bodyMd5, Int(ts32))
 
         let nested = proto([
             f(1, 111, "sint"), f(2, 10, "sint"), f(3, 694367, "sint"), f(5, 586952199, "sint"),
