@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 直播探针：在 macOS runner 上直接打线上接口，验证「首页 → 详情 → 签名取址 → 解密播放头」整条链路。
 // 不依赖 iPhone，也不用 Xcode：swiftc 编成命令行程序直接跑。
@@ -79,6 +79,15 @@ if detail.episodes.count > 1 {
         log("ep2 quality=\(second.quality) url=\(second.url.prefix(60))")
     } catch {
         log("ep2 失败（不算致命）: \(error)")
+    }
+}
+
+log("== 6. 热榜 ==")
+for type in [ContentType.short, ContentType.comic] {
+    let hot = repo.rankingList(type: type, force: true)
+    log("rankingList \(type.label): items=\(hot.items.count) totalPages=\(hot.totalPages) updated=\(hot.updatedText)")
+    for item in hot.items.prefix(3) {
+        log("  \(item.id) | \(item.title) | badge=\(item.badge)")
     }
 }
 
