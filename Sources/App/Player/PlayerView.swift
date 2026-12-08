@@ -120,7 +120,6 @@ struct PlayerView: View {
         .background(Color.black)
         .statusBar(hidden: true)
         .onAppear {
-            session.playing = session.engine.isPlaying
             hideControlsSoon()
         }
         .onDisappear {
