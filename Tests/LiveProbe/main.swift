@@ -91,4 +91,19 @@ for type in [ContentType.short, ContentType.comic] {
     }
 }
 
+log("== 7. 搜索 + 分季 ==")
+do {
+    let page = try repo.search(keyword: "都市", page: 1, type: .short, local: nil)
+    log("search items=\(page.items.count) matched=\(page.matchedCount.map(String.init) ?? "-") problem=\(page.serverProblem)")
+    for item in page.items.prefix(3) { log("  \(item.id) | \(item.title)") }
+} catch {
+    log("search 失败: \(error)")
+}
+do {
+    let seasons = try repo.seasons(series: first)
+    log("seasons=\(seasons.count) \(seasons.map { $0.season })")
+} catch {
+    log("seasons 失败: \(error)")
+}
+
 log("== 全部通过 ==")
