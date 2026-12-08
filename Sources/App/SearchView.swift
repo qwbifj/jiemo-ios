@@ -11,7 +11,7 @@ struct SearchView: View {
     @State private var submitted = ""
     @State private var results: [Series] = []
     @State private var loading = false
-    @State private var error: String?
+    @State private var errorText: String?
     @State private var history: [String] = []
     @FocusState private var focused: Bool
 
@@ -33,8 +33,8 @@ struct SearchView: View {
                         ProgressView().tint(Theme.brand)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 80)
-                    } else if let error {
-                        ErrorView(message: error) { runSearch(submitted, force: true) }
+                    } else if let errorText {
+                        ErrorView(message: errorText) { runSearch(submitted, force: true) }
                     } else if results.isEmpty {
                         emptyContent
                     } else {
@@ -169,7 +169,7 @@ struct SearchView: View {
         guard !trimmed.isEmpty else { return }
         submitted = trimmed
         loading = true
-        error = nil
+        errorText = nil
         let repo = app.repo
         let queue = app.workQueue
         queue.async {
@@ -179,14 +179,14 @@ struct SearchView: View {
                     loading = false
                     results = page.items
                     if page.items.isEmpty {
-                        error = "没有找到「\(trimmed)」"
+                        errorText = "没有找到「\(trimmed)」"
                     }
                 }
             } catch {
                 DispatchQueue.main.async {
                     loading = false
                     results = []
-                    error = (error as? LocalizedError)?.errorDescription ?? "搜索失败"
+                    errorText = (error as? LocalizedError)?.errorDescription ?? "搜索失败"
                 }
             }
         }

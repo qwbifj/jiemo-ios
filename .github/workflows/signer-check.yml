@@ -25,6 +25,16 @@ jobs:
             Sources/Core/VideoResourceLoader.swift \
             2>&1 | tee typecheck.log
 
+      - name: Typecheck whole app with iOS SDK
+        run: |
+          set -o pipefail
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          xcrun --sdk iphonesimulator swiftc -typecheck \
+            -target arm64-apple-ios15.0-simulator \
+            -sdk "$SDK" \
+            $(find Sources -name "*.swift") \
+            2>&1 | tee app-typecheck.log
+
       - name: Compile and run oracle
         run: |
           set -o pipefail
