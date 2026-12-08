@@ -78,7 +78,7 @@ func sm3(_ message: [UInt8]) -> [UInt8] {
     let bitLength = UInt64(message.count) * 8
     data.append(0x80)
     while data.count % 64 != 56 { data.append(0) }
-    for i in stride(from: 56, to: 0, by: -8) {
+    for i in stride(from: 56, through: 0, by: -8) {
         data.append(UInt8((bitLength >> UInt64(i)) & 0xff))
     }
 
