@@ -77,6 +77,12 @@ jobs:
           sleep 8
           xcrun simctl io "$UDID" screenshot theater-both2.png
 
+          echo "==== 竖滑预览层 ===="
+          xcrun simctl terminate "$UDID" com.jiemo.drama || true
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -autoplay -preview-demo > launch-preview.log 2>&1 &) || true
+          sleep 30
+          xcrun simctl io "$UDID" screenshot preview.png
+
           echo "==== 收藏页 ===="
           xcrun simctl terminate "$UDID" com.jiemo.drama || true
           (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -open-favorites > launch-fav.log 2>&1 &) || true
