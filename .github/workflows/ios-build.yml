@@ -1,0 +1,74 @@
+name: ios-unsigned-ipa
+
+# 在 GitHub 托管的 macOS runner 上编译未签名 IPA，产物从 Actions artifact 下载。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "可选标记，写进产物名"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (no code signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project JieMoTV.xcodeproj \
+            -scheme JieMoTV \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            build 2>&1 | tee build.log
+
+      - name: Package IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/JieMoTV.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          rm -rf build/Payload build/JieMoTV-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build && zip -qry JieMoTV-unsigned.ipa Payload
+          ls -lh JieMoTV-unsigned.ipa
+          shasum -a 256 JieMoTV-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JieMoTV-unsigned-ipa
+          path: build/JieMoTV-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
