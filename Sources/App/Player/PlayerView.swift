@@ -31,9 +31,21 @@ struct PlayerView: View {
             ZStack {
                 Color.black.ignoresSafeArea()
 
-                VideoSurface(player: session.engine.player, fill: fillScreen)
-                    .ignoresSafeArea()
-                    .offset(y: dragOffset)
+                // 三块画面竖向排列：上一集 / 当前 / 下一集（拖拽时整体位移）
+                ZStack {
+                    VideoSurface(player: session.prevEngine.player, fill: fillScreen)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .offset(y: -geo.size.height + dragOffset)
+
+                    VideoSurface(player: session.engine.player, fill: fillScreen)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .offset(y: dragOffset)
+
+                    VideoSurface(player: session.nextEngine.player, fill: fillScreen)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .offset(y: geo.size.height + dragOffset)
+                }
+                .ignoresSafeArea()
 
                 // 手势层：单击切换控制层，双击播放/暂停，上下滑换集
                 Color.clear
@@ -46,16 +58,34 @@ struct PlayerView: View {
                                 dragOffset = value.translation.height
                             }
                             .onEnded { value in
+                                let height = geo.size.height
                                 let dy = value.translation.height
                                 let velocity = value.predictedEndTranslation.height
-                                withAnimation(.easeOut(duration: 0.18)) { dragOffset = 0 }
-                                guard abs(dy) > 80 || abs(velocity) > 260 else { return }
-                                if dy < 0 || velocity < -260 {
-                                    session.next()
-                                } else {
-                                    session.previous()
+                                let goingNext = dy < -80 || velocity < -260
+                                let goingPrev = dy > 80 || velocity > 260
+                                guard goingNext || goingPrev else {
+                                    withAnimation(.easeOut(duration: 0.18)) { dragOffset = 0 }
+                                    return
+                                }
+                                if goingNext && !session.hasNext {
+                                    withAnimation(.easeOut(duration: 0.18)) { dragOffset = 0 }
+                                    return
+                                }
+                                if goingPrev && !session.hasPrevious {
+                                    withAnimation(.easeOut(duration: 0.18)) { dragOffset = 0 }
+                                    return
                                 }
                                 showControlsTemporarily()
+                                let target = goingNext ? -height : height
+                                withAnimation(.easeOut(duration: 0.22)) { dragOffset = target }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.23) {
+                                    if goingNext {
+                                        session.next()
+                                    } else {
+                                        session.previous()
+                                    }
+                                    dragOffset = 0
+                                }
                             }
                     )
                     .onTapGesture(count: 2) {

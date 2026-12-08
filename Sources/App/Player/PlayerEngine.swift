@@ -18,6 +18,9 @@ final class PlayerEngine {
 
     /// 播放进度（秒），每 0.5 秒回调
     var onTime: ((Double) -> Void)?
+    /// 预览层：静音、出首帧后暂停
+    var isMuted = false
+    var pauseWhenReady = false
     /// 首帧可播
     var onReady: (() -> Void)?
     /// 播完
@@ -103,7 +106,16 @@ final class PlayerEngine {
                     if startSec > 0 {
                         self.player.seek(to: CMTime(seconds: startSec, preferredTimescale: 600))
                     }
-                    self.player.rate = Float(max(0.5, min(3.0, speed)))
+                    self.player.isMuted = self.isMuted
+                    if self.pauseWhenReady {
+                        // 预览层：先播一下拿到首帧，再停住
+                        self.player.rate = 1
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            self.player.pause()
+                        }
+                    } else {
+                        self.player.rate = Float(max(0.5, min(3.0, speed)))
+                    }
                     self.onReady?()
                 }
             case .failed:

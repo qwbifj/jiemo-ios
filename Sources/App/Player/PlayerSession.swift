@@ -12,6 +12,9 @@ final class PlayerSession: ObservableObject {
     private let store: Store
     private let playQueue: DispatchQueue
     let engine = PlayerEngine()
+    /// 上下相邻两集的预览播放器（静音、只留首帧）
+    let prevEngine = PlayerEngine()
+    let nextEngine = PlayerEngine()
 
     @Published private(set) var episodes: [String] = []
     @Published private(set) var index: Int = 0
@@ -28,6 +31,7 @@ final class PlayerSession: ObservableObject {
     private var localMode = false
     private var localEpisodes: [DownloadedEpisode] = []
     private var loadToken = 0
+    private var neighborToken = 0
     private var lastSaveAt = Date.distantPast
     /// 从外部点进来时要跳到的断点；剧内翻页用自己的每集断点
     private var pendingResume: Double = 0
@@ -39,6 +43,10 @@ final class PlayerSession: ObservableObject {
         self.playQueue = playQueue
         self.speed = store.speed
         self.quality = "\(store.quality)P"
+        prevEngine.isMuted = true
+        prevEngine.pauseWhenReady = true
+        nextEngine.isMuted = true
+        nextEngine.pauseWhenReady = true
 
         engine.onTime = { [weak self] seconds in
             guard let self else { return }
@@ -55,6 +63,7 @@ final class PlayerSession: ObservableObject {
                 self.engine.seek(to: self.pendingResume)
                 self.pendingResume = 0
             }
+            self.prepareNeighbors()
         }
         engine.onEnded = { [weak self] in
             guard let self else { return }
@@ -265,7 +274,50 @@ final class PlayerSession: ObservableObject {
     func stop() {
         saveProgress(force: true)
         loadToken += 1
+        neighborToken += 1
+        prevEngine.stop()
+        nextEngine.stop()
         engine.stop()
+    }
+
+    var hasNext: Bool { index + 1 < episodes.count }
+    var hasPrevious: Bool { index > 0 }
+
+    /// 预加载上下相邻两集（静音、只出首帧），竖滑时才有预览画面
+    private func prepareNeighbors() {
+        guard !localMode, !episodes.isEmpty else { return }
+        neighborToken += 1
+        let token = neighborToken
+        let currentIndex = index
+        let seriesId = series.id
+        let quality = store.quality
+        let list = episodes
+
+        prevEngine.stop()
+        nextEngine.stop()
+
+        if currentIndex > 0 {
+            let episode = list[currentIndex - 1]
+            playQueue.async { [weak self] in
+                guard let self else { return }
+                guard let info = try? self.repo.stream(seriesId: seriesId, id: episode, maxQuality: quality) else { return }
+                DispatchQueue.main.async {
+                    guard token == self.neighborToken, self.index == currentIndex else { return }
+                    self.prevEngine.load(info: info, startSec: 0, speed: 1)
+                }
+            }
+        }
+        if currentIndex + 1 < list.count {
+            let episode = list[currentIndex + 1]
+            playQueue.async { [weak self] in
+                guard let self else { return }
+                guard let info = try? self.repo.stream(seriesId: seriesId, id: episode, maxQuality: quality) else { return }
+                DispatchQueue.main.async {
+                    guard token == self.neighborToken, self.index == currentIndex else { return }
+                    self.nextEngine.load(info: info, startSec: 0, speed: 1)
+                }
+            }
+        }
     }
 
     static func message(_ error: Error, fallback: String) -> String {
