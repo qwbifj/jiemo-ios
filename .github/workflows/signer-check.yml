@@ -15,7 +15,7 @@ jobs:
       - name: Compile and run oracle
         run: |
           set -o pipefail
-          swiftc -O \
+          swiftc -g -Onone \
             Sources/Core/Support/Bytes.swift \
             Sources/Core/Support/Digests.swift \
             Sources/Core/Support/AES.swift \
@@ -25,7 +25,11 @@ jobs:
             Sources/Core/Signing/*.swift \
             Tests/SignerOracle/main.swift \
             -o /tmp/oracle 2>&1 | tee compile.log
-          /tmp/oracle Tests/signing.json | tee oracle.log
+          /tmp/oracle Tests/signing.json | tee oracle.log || {
+            echo "==== 崩溃回溯 ===="
+            lldb -batch -o run -o bt -- /tmp/oracle Tests/signing.json 2>&1 | tail -60 | tee -a oracle.log
+            exit 1
+          }
 
       - name: Upload logs on failure
         if: failure()

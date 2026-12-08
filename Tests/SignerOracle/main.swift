@@ -9,6 +9,8 @@
 //
 import Foundation
 
+setvbuf(stdout, nil, _IONBF, 0)
+
 var failures = 0
 var checks = 0
 
