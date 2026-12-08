@@ -25,6 +25,8 @@ final class PlayerSession: ObservableObject {
     @Published private(set) var quality: String = ""
     @Published private(set) var buffering = false
 
+    private var localMode = false
+    private var localEpisodes: [DownloadedEpisode] = []
     private var loadToken = 0
     private var lastSaveAt = Date.distantPast
     /// 从外部点进来时要跳到的断点；剧内翻页用自己的每集断点
@@ -68,9 +70,26 @@ final class PlayerSession: ObservableObject {
         }
     }
 
+    /// 播放已下载的分集：直接用本地 mp4，不取流不解密
+    convenience init(local item: DownloadedEpisode, repo: ContentRepository, store: Store, playQueue: DispatchQueue) {
+        self.init(series: Series(id: item.seriesId, title: item.seriesTitle, cover: item.cover),
+                  repo: repo, store: store, playQueue: playQueue)
+        localMode = true
+        localEpisodes = DownloadManager.shared.items
+            .filter { $0.seriesId == item.seriesId }
+            .sorted { $0.ep < $1.ep }
+        episodes = localEpisodes.map { $0.episodeId }
+        index = localEpisodes.firstIndex(where: { $0.ep == item.ep }) ?? 0
+    }
+
     // MARK: - 起步
 
     func start() {
+        if localMode {
+            loading = false
+            playCurrent()
+            return
+        }
         loading = true
         loadingText = "正在获取剧集…"
         let seriesId = series.id
@@ -106,6 +125,15 @@ final class PlayerSession: ObservableObject {
 
     func playCurrent(resume: Bool = true) {
         guard index >= 0, index < episodes.count else { return }
+        if localMode {
+            guard index < localEpisodes.count else { return }
+            let local = localEpisodes[index]
+            let start = resume ? store.episodeSeconds(series.id, index) : 0
+            loading = false
+            errorText = nil
+            engine.loadLocal(url: DownloadManager.shared.localURL(local), startSec: start, speed: speed)
+            return
+        }
         let token = nextToken()
         let seriesId = series.id
         let episodeId = episodes[index]

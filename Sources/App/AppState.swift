@@ -30,6 +30,8 @@ enum AppOverlay: Equatable {
     case none
     case library(LibraryKind)
     case search
+    case downloads
+    case downloadedEpisodes(seriesId: String, title: String)
 }
 
 /// 一个可下拉刷新的列表状态
@@ -186,6 +188,14 @@ final class AppState: ObservableObject {
     func openSeries(_ series: Series) {
         guard playerSession == nil else { return }
         let session = PlayerSession(series: series, repo: repo, store: store, playQueue: playQueue)
+        playerSession = session
+        session.start()
+    }
+
+    /// 播放已下载的分集（本地文件，不走网络与解密）
+    func playLocal(_ item: DownloadedEpisode) {
+        guard playerSession == nil else { return }
+        let session = PlayerSession(local: item, repo: repo, store: store, playQueue: playQueue)
         playerSession = session
         session.start()
     }

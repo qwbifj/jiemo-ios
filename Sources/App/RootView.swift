@@ -33,6 +33,12 @@ struct RootView: View {
             case .search:
                 SearchView()
                     .zIndex(10)
+            case .downloads:
+                DownloadsView()
+                    .zIndex(10)
+            case .downloadedEpisodes(let seriesId, let title):
+                DownloadedEpisodesView(seriesId: seriesId, title: title)
+                    .zIndex(10)
             case .none:
                 EmptyView()
             }

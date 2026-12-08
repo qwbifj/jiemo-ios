@@ -163,6 +163,9 @@ struct MineView: View {
             entryRow("观看历史", detail: "\(historyIds.count) 部") {
                 app.overlay = .library(.history)
             }
+            entryRow("下载管理", detail: "\(DownloadManager.shared.items.count) 集") {
+                app.overlay = .downloads
+            }
             entryRow("搜索剧集", detail: "") {
                 app.overlay = .search
             }

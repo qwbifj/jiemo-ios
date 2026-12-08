@@ -78,8 +78,19 @@ final class PlayerEngine {
             AVURLAssetPreferPreciseDurationAndTimingKey: true,
         ])
         asset.resourceLoader.setDelegate(resourceLoader, queue: DispatchQueue(label: "com.jiemo.loader"))
+        install(AVPlayerItem(asset: asset), startSec: startSec, speed: speed)
+    }
 
-        let newItem = AVPlayerItem(asset: asset)
+    /// 播放本地已下载的文件（已解密，直接交给 AVPlayer）
+    func loadLocal(url: URL, startSec: Double, speed: Double) {
+        unloadItem()
+        let asset = AVURLAsset(url: url, options: [
+            AVURLAssetPreferPreciseDurationAndTimingKey: true,
+        ])
+        install(AVPlayerItem(asset: asset), startSec: startSec, speed: speed)
+    }
+
+    private func install(_ newItem: AVPlayerItem, startSec: Double, speed: Double) {
         newItem.preferredForwardBufferDuration = 8
         item = newItem
 

@@ -17,6 +17,7 @@ struct PlayerView: View {
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
     @State private var favorite = false
+    @ObservedObject private var downloads = DownloadManager.shared
 
     private var episodeTitle: String {
         session.episodes.isEmpty ? session.series.title : "第 \(session.index + 1) 集"
@@ -159,6 +160,27 @@ struct PlayerView: View {
             }
 
             Button {
+                startDownload()
+            } label: {
+                if let progress = downloadProgress {
+                    ZStack {
+                        Circle().stroke(Color.white.opacity(0.25), lineWidth: 2).frame(width: 28, height: 28)
+                        Circle()
+                            .trim(from: 0, to: CGFloat(max(0.02, progress)))
+                            .stroke(Theme.brand, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .frame(width: 28, height: 28)
+                    }
+                    .frame(width: 38, height: 38)
+                } else {
+                    Image(systemName: downloaded ? "checkmark.circle.fill" : "arrow.down.circle")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(downloaded ? Theme.brand : .white)
+                        .frame(width: 38, height: 38)
+                        .contentShape(Rectangle())
+                }
+            }
+            Button {
                 showSpeed = true
                 showControls()
             } label: {
@@ -271,6 +293,21 @@ struct PlayerView: View {
 
     // MARK: - 控制层显隐
 
+    private var downloadKey: String { "\(session.series.id)_\(session.index)" }
+
+    private var downloadProgress: Double? { downloads.progress[downloadKey] }
+
+    private var downloaded: Bool { downloads.isDownloaded(seriesId: session.series.id, ep: session.index) }
+
+    private func startDownload() {
+        guard session.index < session.episodes.count else { return }
+        showControls()
+        downloads.download(series: session.series,
+                           ep: session.index,
+                           episodeId: session.episodes[session.index],
+                           repo: app.repo,
+                           quality: Store.shared.quality)
+    }
     private func toggleFavorite() {
         favorite.toggle()
         Store.shared.setFavorite(session.series.id, favorite,
