@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 逐行对照 core/HotRank.kt。
 //
@@ -180,6 +180,7 @@ enum HotRank {
                              positions: positions.filter { keptIds.contains($0.key) },
                              totalPages: min(totalPages, 100), updatedText: updatedText)
             }
+            if let cards = parseRankCards(html, route, page) { return cards }
             return try renderedBoard(html, page, route)
         } catch let error as RepoError {
             // Kotlin 那边 IOException 原样上抛，其它异常包成「格式已变化」。
@@ -698,4 +699,61 @@ private func dedupe(_ items: [Series]) -> [Series] {
 /// 真实时钟（Kotlin 那边的 `System.currentTimeMillis()`）。
 private func nowMillis() -> Int64 {
     Int64((Date().timeIntervalSince1970 * 1000).rounded())
+}
+
+// MARK: - 渲染卡片解析（正则版）
+//
+// 手写 HTML 扫描器对站方现在的 article 结构会漏字段，这里用正则兜底：
+// 一页 20 张卡片，字段都在 article 内固定的 class 前缀里。
+
+private func rankCapture(_ pattern: String, _ text: String, _ group: Int = 1) -> String? {
+    guard let regex = try? NSRegularExpression(pattern: pattern,
+                                               options: [.dotMatchesLineSeparators, .caseInsensitive]) else {
+        return nil
+    }
+    let ns = text as NSString
+    guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)),
+          match.numberOfRanges > group else { return nil }
+    let range = match.range(at: group)
+    guard range.location != NSNotFound else { return nil }
+    return ns.substring(with: range)
+}
+
+private func rankText(_ fragment: String) -> String {
+    var text = fragment.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+    text = htmlDecodeEntities(text)
+    text = text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+    return text.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+func parseRankCards(_ html: String, _ route: Route, _ page: Int) -> HotRank.Board? {
+    let chunks = html.components(separatedBy: "<article").dropFirst().map { chunk -> String in
+        if let end = chunk.range(of: "</article>") {
+            return String(chunk[..<end.lowerBound])
+        }
+        return chunk
+    }
+    guard !chunks.isEmpty else { return nil }
+
+    var items: [Series] = []
+    var positions: [String: RankPosition] = [:]
+    for chunk in chunks {
+        guard let id = rankCapture(#"aria-labelledby="rank-title-([0-9]+)""#, chunk) else { continue }
+        let title = rankText(rankCapture(#"<h2[^>]*id="rank-title-[0-9]+"[^>]*>(.*?)</h2>"#, chunk) ?? "")
+        guard !title.isEmpty else { continue }
+        let cover = rankCapture(#"<img[^>]+src="([^"]+)""#, chunk) ?? ""
+        let heat = rankText(rankCapture(#"class="[^"]*pc-metrics[^"]*"[^>]*>(.*?)</p>"#, chunk) ?? "")
+        let description = rankText(rankCapture(#"class="[^"]*pc-description[^"]*"[^>]*>(.*?)</p>"#, chunk) ?? "")
+        let rank = rankCapture(#"badge-number[^"]*"[^>]*>([0-9]+)<"#, chunk).flatMap { Int($0) }
+        positions[id] = RankPosition(rank: rank, heat: heat)
+        items.append(Series(id: id, title: title, cover: cleanUrl(cover),
+                            description: description, badge: heat, tags: ""))
+    }
+    guard !items.isEmpty else { return nil }
+
+    var seen = Set<String>()
+    let unique = items.filter { seen.insert($0.id).inserted }
+    let updated = htmlDecodeEntities(rankCapture(#""updatedText":"([^"]*)""#, html) ?? "")
+    return HotRank.Board(route: route, items: unique, positions: positions,
+                         totalPages: max(1, page), updatedText: updated)
 }
