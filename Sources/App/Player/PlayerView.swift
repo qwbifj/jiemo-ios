@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only
 //
 // 播放页：全屏画面 + 顶部栏 + 中央播放键 + 底部进度/选集 + 竖滑换集。
 //
@@ -690,7 +690,8 @@ private struct MorePanel: View {
                 .ignoresSafeArea()
                 .onTapGesture(perform: onClose)
 
-            ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: 0) {
+            Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("更多")
@@ -747,7 +748,7 @@ private struct MorePanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(TopRoundedShape().fill(Theme.bgSheet))
             }
-            .frame(maxHeight: UIScreen.main.bounds.height * 0.72)
+            }
         }
         .ignoresSafeArea(edges: .bottom)
         .frame(width: UIScreen.main.bounds.width, height: UIScreen.main.bounds.height)
