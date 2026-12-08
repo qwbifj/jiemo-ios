@@ -182,6 +182,12 @@ struct PlayerView: View {
             fillScreen = Store.shared.fillScreen
             autoNext = Store.shared.autoNext
             hideControlsSoon()
+            if ProcessInfo.processInfo.arguments.contains("-show-more") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                    showMore = true
+                    showControls()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-preview-demo") {
                 // 截图用：等预览流准备好后，把画面往上拖一段，露出下一集的预览
                 DispatchQueue.main.asyncAfter(deadline: .now() + 22) {

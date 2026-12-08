@@ -92,6 +92,7 @@ final class AppState: ObservableObject {
 
     /// 调试开关：`-autoplay` 启动后自动打开首页第一部剧（模拟器截图用）
     private var autoPlayPending = ProcessInfo.processInfo.arguments.contains("-autoplay")
+    private var reserveDemoPending = ProcessInfo.processInfo.arguments.contains("-reserve-demo")
 
     var versionText: String {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -128,6 +129,13 @@ final class AppState: ObservableObject {
                     if self.autoPlayPending, let first = items.first {
                         self.autoPlayPending = false
                         self.openSeries(first)
+                    }
+                    if self.reserveDemoPending, let first = items.first {
+                        self.reserveDemoPending = false
+                        self.toggleReservation(first)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                            self.overlay = .library(.reservations)
+                        }
                     }
                 }
             } catch {
