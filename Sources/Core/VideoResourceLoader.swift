@@ -46,19 +46,29 @@ final class VideoResourceLoader: NSObject, AVAssetResourceLoaderDelegate {
         _ resourceLoader: AVAssetResourceLoader,
         didCancel loadingRequest: AVAssetResourceLoadingRequest
     ) {
+        // 取消由播放器自己收尾，这里再 finish 会触发
+        // "finishLoadingWithError was sent to an instance that was already finished"
+        debugLog("cancel offset=\(loadingRequest.dataRequest?.requestedOffset ?? -1)")
         video.close()
-        loadingRequest.finishLoading()
+    }
+
+    private func debugLog(_ message: String) {
+        if ProcessInfo.processInfo.environment["JIEMO_DEBUG"] == "1" {
+            print("[loader] \(message)")
+            fflush(stdout)
+        }
     }
 
     private func handle(_ request: AVAssetResourceLoadingRequest) throws {
         // 第一次会先问「有多大、是什么类型」
         if video.total == 0 {
             try video.prepare()
+            debugLog("prepare ok total=\(video.total) duration=\(video.durationMs)")
         }
 
         if let info = request.contentInformationRequest {
             info.contentLength = video.total
-            info.contentType = "public.mp4"
+            info.contentType = "public.mpeg-4"
             info.isByteRangeAccessSupported = true
         }
 
@@ -68,7 +78,8 @@ final class VideoResourceLoader: NSObject, AVAssetResourceLoaderDelegate {
         }
 
         let start = Int64(dataRequest.requestedOffset)
-        let wanted = dataRequest.requestedLength
+        let wanted = dataRequest.requestsAllDataToEndOfResource ? Int(video.total - start) : dataRequest.requestedLength
+        debugLog("request offset=\(start) wanted=\(wanted) allToEnd=\(dataRequest.requestsAllDataToEndOfResource)")
         var cursor = start
         var written = 0
 
@@ -81,6 +92,7 @@ final class VideoResourceLoader: NSObject, AVAssetResourceLoaderDelegate {
             cursor += Int64(chunk.count)
             written += chunk.count
         }
+        debugLog("finish offset=\(start) written=\(written)")
         request.finishLoading()
     }
 }

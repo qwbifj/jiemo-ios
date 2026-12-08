@@ -1,0 +1,38 @@
+name: av-probe
+
+# 用 macOS 的 AVFoundation 验证「解密流 + 自定义 scheme + 资源加载器」能不能被播放器接受。
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile AV probe
+        run: |
+          set -o pipefail
+          swiftc -O \
+            Sources/Core/Support/*.swift \
+            Sources/Core/Models.swift \
+            Sources/Core/Signing/*.swift \
+            Sources/Core/Repo/*.swift \
+            Sources/Core/MediaCrypto.swift \
+            Sources/Core/RemoteVideo.swift \
+            Sources/Core/VideoResourceLoader.swift \
+            Tests/AVProbe/main.swift \
+            -o /tmp/avprobe 2>&1 | tail -30
+
+      - name: Run AV probe
+        run: /tmp/avprobe 2>&1 | tee avprobe.log
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: av-probe-log
+          path: avprobe.log
+          if-no-files-found: ignore
+          retention-days: 7
