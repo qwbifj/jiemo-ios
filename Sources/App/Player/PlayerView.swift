@@ -16,6 +16,7 @@ struct PlayerView: View {
     @State private var showSpeed = false
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
+    @State private var favorite = false
 
     private var episodeTitle: String {
         session.episodes.isEmpty ? session.series.title : "第 \(session.index + 1) 集"
@@ -120,6 +121,7 @@ struct PlayerView: View {
         .background(Color.black)
         .statusBar(hidden: true)
         .onAppear {
+            favorite = Store.shared.isFavorite(session.series.id)
             hideControlsSoon()
         }
         .onDisappear {
@@ -145,6 +147,16 @@ struct PlayerView: View {
                 .lineLimit(1)
 
             Spacer()
+
+            Button {
+                toggleFavorite()
+            } label: {
+                Image(systemName: favorite ? "heart.fill" : "heart")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(favorite ? Theme.brand : .white)
+                    .frame(width: 38, height: 38)
+                    .contentShape(Rectangle())
+            }
 
             Button {
                 showSpeed = true
@@ -259,6 +271,13 @@ struct PlayerView: View {
 
     // MARK: - 控制层显隐
 
+    private func toggleFavorite() {
+        favorite.toggle()
+        Store.shared.setFavorite(session.series.id, favorite,
+                                 title: session.series.title, cover: session.series.cover)
+        showControls()
+        hideControlsSoon()
+    }
     private func showControls() {
         hideWorkItem?.cancel()
         controlsShown = true

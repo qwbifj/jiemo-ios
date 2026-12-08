@@ -87,6 +87,16 @@ struct HomeView: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(.white)
                 Spacer()
+                Button {
+                    app.overlay = .search
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.txt2)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Color.white.opacity(0.08)))
+                }
+                .buttonStyle(.plain)
                 HStack(spacing: 6) {
                     ForEach([ContentType.short, ContentType.comic], id: \.rawValue) { type in
                         Button {

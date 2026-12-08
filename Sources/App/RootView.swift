@@ -26,6 +26,17 @@ struct RootView: View {
 
             navBar
 
+            switch app.overlay {
+            case .library(let kind):
+                LibraryView(kind: kind)
+                    .zIndex(10)
+            case .search:
+                SearchView()
+                    .zIndex(10)
+            case .none:
+                EmptyView()
+            }
+
             if let session = app.playerSession {
                 PlayerView(session: session)
                     .transition(.opacity)

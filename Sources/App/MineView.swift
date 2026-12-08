@@ -41,6 +41,8 @@ struct MineView: View {
                     .padding(.horizontal, 16)
                 }
 
+                entries
+
                 settings
 
                 Text("红果短剧非官方客户端 · 与官方无关\n仅供学习交流，请勿用于商业用途")
@@ -149,6 +151,47 @@ struct MineView: View {
 
     private func openStored(id: String, history: Bool) {
         app.openSeries(storedSeries(id: id, history: history))
+    }
+
+    // MARK: - 入口
+
+    private var entries: some View {
+        VStack(spacing: 1) {
+            entryRow("我的收藏", detail: "\(favoriteIds.count) 部") {
+                app.overlay = .library(.favorites)
+            }
+            entryRow("观看历史", detail: "\(historyIds.count) 部") {
+                app.overlay = .library(.history)
+            }
+            entryRow("搜索剧集", detail: "") {
+                app.overlay = .search
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.bgCard))
+        .padding(.horizontal, 16)
+    }
+
+    private func entryRow(_ title: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.txt2)
+                Spacer()
+                if !detail.isEmpty {
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.txt3)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.txt3)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 设置

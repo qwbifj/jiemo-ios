@@ -11,6 +11,27 @@ enum Tab {
     case mine
 }
 
+/// 全屏浮层：收藏/历史/预约列表、搜索
+enum LibraryKind {
+    case favorites
+    case history
+    case reservations
+
+    var title: String {
+        switch self {
+        case .favorites: return "我的收藏"
+        case .history: return "观看历史"
+        case .reservations: return "我的预约"
+        }
+    }
+}
+
+enum AppOverlay: Equatable {
+    case none
+    case library(LibraryKind)
+    case search
+}
+
 /// 一个可下拉刷新的列表状态
 struct FeedState {
     var items: [Series] = []
@@ -38,9 +59,16 @@ final class AppState: ObservableObject {
     @Published var theater = FeedState()
     @Published var homeType: ContentType = .short
     @Published var theaterType: ContentType = .short
+    @Published var overlay: AppOverlay = .none
     @Published var playerSession: PlayerSession?
 
-    private init() {}
+    private init() {
+        // 截图调试开关
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-open-search") { overlay = .search }
+        if arguments.contains("-open-favorites") { overlay = .library(.favorites) }
+        if arguments.contains("-open-history") { overlay = .library(.history) }
+    }
 
     /// 调试开关：`-autoplay` 启动后自动打开首页第一部剧（模拟器截图用）
     private var autoPlayPending = ProcessInfo.processInfo.arguments.contains("-autoplay")
