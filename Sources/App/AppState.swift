@@ -130,6 +130,15 @@ final class AppState: ObservableObject {
                         self.autoPlayPending = false
                         self.openSeries(first)
                     }
+                    if ProcessInfo.processInfo.arguments.contains("-fav-demo"), let first = items.first,
+                       !Store.shared.isFavorite(first.id) {
+                        Store.shared.setFavorite(first.id, true, title: first.title, cover: first.cover)
+                        if ProcessInfo.processInfo.arguments.contains("-show-favorites") {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                                self.overlay = .library(.favorites)
+                            }
+                        }
+                    }
                     if self.reserveDemoPending, let first = items.first {
                         self.reserveDemoPending = false
                         self.toggleReservation(first)

@@ -1,4 +1,4 @@
-name: ui-shot-quick
+﻿name: ui-shot-quick
 
 # 只拍两张：播放页「更多」面板、剧场排序面板。用来快速验证面板布局。
 on:
@@ -40,6 +40,16 @@ jobs:
           (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -autoplay -show-more > more.log 2>&1 &) || true
           sleep 14
           xcrun simctl io "$UDID" screenshot more.png
+
+          xcrun simctl terminate "$UDID" com.jiemo.drama || true
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -open-search -search-demo > search.log 2>&1 &) || true
+          sleep 10
+          xcrun simctl io "$UDID" screenshot search-results.png
+
+          xcrun simctl terminate "$UDID" com.jiemo.drama || true
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -fav-demo -show-favorites > fav.log 2>&1 &) || true
+          sleep 10
+          xcrun simctl io "$UDID" screenshot favorites.png
 
           xcrun simctl terminate "$UDID" com.jiemo.drama || true
           (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -open-theater -open-sort > sort.log 2>&1 &) || true

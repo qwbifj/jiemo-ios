@@ -58,6 +58,10 @@ struct SearchView: View {
         .onAppear {
             history = Store.shared.searchHistory
             focused = true
+            if ProcessInfo.processInfo.arguments.contains("-search-demo"), results.isEmpty {
+                keyword = "都市"
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { submit() }
+            }
         }
     }
 
