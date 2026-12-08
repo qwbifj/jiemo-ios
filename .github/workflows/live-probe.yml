@@ -1,0 +1,39 @@
+name: live-probe
+
+# 在 macOS runner 上直接打线上接口：首页 → 详情 → 签名取址 → 拉流解密。
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile probe
+        run: |
+          set -o pipefail
+          swiftc -O \
+            Sources/Core/Support/*.swift \
+            Sources/Core/Models.swift \
+            Sources/Core/Signing/*.swift \
+            Sources/Core/Repo/*.swift \
+            Sources/Core/MediaCrypto.swift \
+            Sources/Core/RemoteVideo.swift \
+            Tests/LiveProbe/main.swift \
+            -o /tmp/liveprobe 2>&1 | tee compile.log
+
+      - name: Run probe
+        run: /tmp/liveprobe 2>&1 | tee probe.log
+
+      - name: Upload probe log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-probe-log
+          path: |
+            compile.log
+            probe.log
+          if-no-files-found: ignore
+          retention-days: 7
