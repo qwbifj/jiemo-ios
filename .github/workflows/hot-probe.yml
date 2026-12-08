@@ -1,0 +1,35 @@
+name: hot-probe
+
+# 用线上保存的热榜 HTML 验证 HotRank 解析器（不用联网）。
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile hot probe
+        run: |
+          set -o pipefail
+          swiftc -O \
+            Sources/Core/Support/*.swift \
+            Sources/Core/Models.swift \
+            Sources/Core/Signing/*.swift \
+            Sources/Core/Repo/*.swift \
+            Tests/HotRankProbe/main.swift \
+            -o /tmp/hotprobe 2>&1 | tail -20
+
+      - name: Run hot probe
+        run: /tmp/hotprobe Tests/fixtures/rank-real.html 2>&1 | tee hotprobe.log
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hot-probe-log
+          path: hotprobe.log
+          if-no-files-found: ignore
+          retention-days: 7
