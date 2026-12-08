@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0-only
 //
 // 播放页：全屏画面 + 顶部栏 + 中央播放键 + 底部进度/选集 + 竖滑换集。
 //
@@ -107,7 +107,11 @@ struct PlayerView: View {
                         centerControls
                     }
                     Spacer()
-                    bottomPanel(geo: geo)
+                    if geo.size.width > geo.size.height {
+                        landscapeBar(geo: geo)
+                    } else {
+                        bottomPanel(geo: geo)
+                    }
                 }
                 .opacity(controlsShown ? 1 : 0)
                 .animation(.easeInOut(duration: 0.18), value: controlsShown)
@@ -319,6 +323,79 @@ struct PlayerView: View {
     private var episodesLabel: String {
         guard !session.episodes.isEmpty else { return "选集" }
         return "选集 · 全\(session.episodes.count)集"
+    }
+
+    // MARK: - 横屏控制条（照 Android 的 landCtl：一行时间 + 一行功能）
+
+    private func landscapeBar(geo: GeometryProxy) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Text(formatTime(session.currentTime))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white)
+                    .monospacedDigit()
+                ProgressScrubber(value: session.currentTime,
+                                 total: max(0.1, session.duration),
+                                 onScrub: { seconds in
+                                     scrubbing = true
+                                     scrubValue = seconds
+                                 },
+                                 onEnd: { seconds in
+                                     scrubbing = false
+                                     session.seek(to: seconds)
+                                 })
+                Text(formatTime(session.duration))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.txt2)
+                    .monospacedDigit()
+            }
+
+            HStack(spacing: 18) {
+                Button {
+                    showEpisodes = true
+                } label: {
+                    Text(episodesLabel)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Button {
+                    showSpeed = true
+                } label: {
+                    Text(String(format: "%.1fx", session.speed))
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    showMore = true
+                } label: {
+                    Text("\(Store.shared.quality)P")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    toggleFavorite()
+                } label: {
+                    Image(systemName: favorite ? "heart.fill" : "heart")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(favorite ? Theme.brand : .white)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
+        .background(
+            LinearGradient(colors: [.clear, Color.black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+        )
     }
 
     // MARK: - 控制层显隐

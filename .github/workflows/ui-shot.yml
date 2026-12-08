@@ -1,4 +1,4 @@
-﻿name: ui-shot
+name: ui-shot
 
 # 在 macOS runner 的 iOS 模拟器里跑起来截图（验证界面与接口是否正常）。
 on:
@@ -62,6 +62,18 @@ jobs:
           sleep 5
           xcrun simctl io "$UDID" screenshot search.png
           cat launch-search.log || true
+
+          echo "==== 剧场排序面板 ===="
+          xcrun simctl terminate "$UDID" com.jiemo.drama || true
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -open-theater -open-sort > launch-sort.log 2>&1 &) || true
+          sleep 6
+          xcrun simctl io "$UDID" screenshot theater-sort.png
+
+          echo "==== 剧场组合排序（热度+集数）===="
+          xcrun simctl terminate "$UDID" com.jiemo.drama || true
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -open-theater -sort-both > launch-both.log 2>&1 &) || true
+          sleep 10
+          xcrun simctl io "$UDID" screenshot theater-both.png
 
           echo "==== 收藏页 ===="
           xcrun simctl terminate "$UDID" com.jiemo.drama || true
