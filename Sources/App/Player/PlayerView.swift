@@ -747,7 +747,8 @@ private struct MorePanel: View {
             .background(TopRoundedShape().fill(Theme.bgSheet))
         }
         .ignoresSafeArea(edges: .bottom)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .frame(width: UIScreen.main.bounds.width, height: UIScreen.main.bounds.height)
+        .position(x: UIScreen.main.bounds.width / 2, y: UIScreen.main.bounds.height / 2)
     }
 
     private func toggleRow(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
