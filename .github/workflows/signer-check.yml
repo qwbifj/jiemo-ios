@@ -1,0 +1,39 @@
+name: signer-check
+
+# 只跑签名黄金样本：swiftc 编成 macOS 可执行文件直接对拍，不下载 Xcode 工程、不打包。
+# 迭代 core 代码时用它快速拿编译错误（约 1-2 分钟）。
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile and run oracle
+        run: |
+          set -o pipefail
+          swiftc -O \
+            Sources/Core/Support/Bytes.swift \
+            Sources/Core/Support/Digests.swift \
+            Sources/Core/Support/AES.swift \
+            Sources/Core/Support/Json.swift \
+            Sources/Core/Support/Http.swift \
+            Sources/Core/Models.swift \
+            Sources/Core/Signing/*.swift \
+            Tests/SignerOracle/main.swift \
+            -o /tmp/oracle 2>&1 | tee compile.log
+          /tmp/oracle Tests/signing.json | tee oracle.log
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signer-check-log
+          path: |
+            compile.log
+            oracle.log
+          if-no-files-found: ignore
+          retention-days: 7
