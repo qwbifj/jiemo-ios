@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 下载管理：取流 → 逐块解密 → 写本地 mp4；已下载的直接本地播放。
 // 对照 Android 的 Downloads.kt（文件放在 Documents/dl/<seriesId>_<ep>.mp4）。
@@ -19,7 +19,6 @@ struct DownloadedEpisode: Codable, Identifiable {
     var fileName: String { "\(seriesId)_\(ep).mp4" }
 }
 
-@MainActor
 final class DownloadManager: ObservableObject {
     static let shared = DownloadManager()
 
