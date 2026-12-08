@@ -105,6 +105,14 @@ final class PlayerSession: ObservableObject {
                     self.index = resumeEp
                     self.pendingResume = self.store.resumeSeconds(seriesId)
                     self.playCurrent()
+                    if ProcessInfo.processInfo.arguments.contains("-download-demo"),
+                       !detail.episodes.isEmpty {
+                        DownloadManager.shared.download(series: self.series,
+                                                        ep: self.index,
+                                                        episodeId: detail.episodes[self.index],
+                                                        repo: self.repo,
+                                                        quality: self.store.quality)
+                    }
                 }
             } catch {
                 DispatchQueue.main.async {

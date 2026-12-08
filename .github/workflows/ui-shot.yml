@@ -44,15 +44,22 @@ jobs:
           echo "APP=$APP"
           xcrun simctl install "$UDID" "$APP"
 
-          echo "==== 启动（带 -autoplay：自动打开首页第一部剧）===="
-          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -autoplay > launch.log 2>&1 &) || true
+          echo "==== 启动（-autoplay 自动播放 + -download-demo 下载第一集）===="
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -autoplay -download-demo > launch.log 2>&1 &) || true
           sleep 7
           xcrun simctl io "$UDID" screenshot home-1.png
           sleep 12
           xcrun simctl io "$UDID" screenshot player-1.png
-          sleep 8
+          sleep 15
           xcrun simctl io "$UDID" screenshot player-2.png
           cat launch.log || true
+
+          echo "==== 下载管理页 ===="
+          xcrun simctl terminate "$UDID" com.jiemo.drama || true
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama -open-downloads > launch-dl.log 2>&1 &) || true
+          sleep 5
+          xcrun simctl io "$UDID" screenshot downloads.png
+          cat launch-dl.log || true
 
           echo "==== 搜索页 ===="
           xcrun simctl terminate "$UDID" com.jiemo.drama || true
