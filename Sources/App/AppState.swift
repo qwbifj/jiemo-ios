@@ -63,6 +63,8 @@ final class AppState: ObservableObject {
     @Published var theaterType: ContentType = .short
     @Published var theaterSort = TheaterSort()
     @Published var overlay: AppOverlay = .none
+    /// 面板打开时把底部导航压下去（安卓的 sheetHost 在 navBar 之上）
+    @Published var navHidden = false
     /// 截图调试用：进入剧场后自动弹出排序面板
     @Published var autoShowSort = false
     @Published var playerSession: PlayerSession?

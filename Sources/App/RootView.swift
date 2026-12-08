@@ -25,6 +25,8 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             navBar
+                .opacity(app.navHidden ? 0 : 1)
+                .allowsHitTesting(!app.navHidden)
 
             switch app.overlay {
             case .library(let kind):

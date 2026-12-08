@@ -52,6 +52,15 @@ struct TheaterView: View {
                     showSort = true
                 }
             }
+            .onChange(of: showSort) { shown in
+                app.navHidden = shown
+            }
+            .onDisappear {
+                if showSort {
+                    showSort = false
+                    app.navHidden = false
+                }
+            }
 
             if showSort {
                 SortPanel(initial: app.theaterSort,
