@@ -1,0 +1,60 @@
+name: ui-shot
+
+# 在 macOS runner 的 iOS 模拟器里跑起来截图（验证界面与接口是否正常）。
+on:
+  workflow_dispatch:
+
+jobs:
+  shot:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project JieMoTV.xcodeproj \
+            -scheme JieMoTV \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tail -20
+
+      - name: Boot simulator and shoot
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[6-9]" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          if [ -z "$UDID" ]; then
+            UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          fi
+          echo "UDID=$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" | head -1)
+          echo "APP=$APP"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.jiemo.drama
+          sleep 8
+          xcrun simctl io "$UDID" screenshot home-1.png
+          sleep 5
+          xcrun simctl io "$UDID" screenshot home-2.png
+          ls -la *.png
+          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "JieMoTV"' --style compact 2>/dev/null | tail -60 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-shots
+          path: "*.png"
+          if-no-files-found: warn
+          retention-days: 14
