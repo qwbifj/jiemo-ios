@@ -690,8 +690,7 @@ private struct MorePanel: View {
                 .ignoresSafeArea()
                 .onTapGesture(perform: onClose)
 
-            VStack(spacing: 0) {
-            Spacer(minLength: 0)
+            ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("更多")
@@ -748,6 +747,7 @@ private struct MorePanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(TopRoundedShape().fill(Theme.bgSheet))
             }
+            .frame(maxHeight: UIScreen.main.bounds.height * 0.72)
         }
         .ignoresSafeArea(edges: .bottom)
         .frame(width: UIScreen.main.bounds.width, height: UIScreen.main.bounds.height)
