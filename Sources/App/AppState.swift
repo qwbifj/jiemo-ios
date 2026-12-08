@@ -71,6 +71,14 @@ final class AppState: ObservableObject {
         if arguments.contains("-open-favorites") { overlay = .library(.favorites) }
         if arguments.contains("-open-history") { overlay = .library(.history) }
         if arguments.contains("-open-downloads") { overlay = .downloads }
+        if arguments.contains("-downloads-after") {
+            // 截图脚本用：先播 + 下载，过一会儿自动切到下载管理页
+            DispatchQueue.main.asyncAfter(deadline: .now() + 24) { [weak self] in
+                guard let self else { return }
+                self.closePlayer()
+                self.overlay = .downloads
+            }
+        }
     }
 
     /// 调试开关：`-autoplay` 启动后自动打开首页第一部剧（模拟器截图用）
