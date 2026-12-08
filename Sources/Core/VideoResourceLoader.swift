@@ -21,7 +21,7 @@ final class VideoResourceLoader: NSObject, AVAssetResourceLoaderDelegate {
     }
 
     /// 单次回给播放器的最大字节数，太大会长时间占住解码
-    private static let chunkSize = 512 * 1024
+    private static let chunkSize = 1024 * 1024
 
     func resourceLoader(
         _ resourceLoader: AVAssetResourceLoader,
@@ -41,15 +41,13 @@ final class VideoResourceLoader: NSObject, AVAssetResourceLoaderDelegate {
         return true
     }
 
-    /// 播放器取消请求时把流也关掉，别让请求继续排队
+    /// 播放器取消请求时不要关闭底层流：AVPlayer 为换区间会频繁取消/重发请求，
+    /// 关掉 RemoteVideo 会让后续请求全部失败。真正释放由 PlayerEngine 换集/退出负责。
     func resourceLoader(
         _ resourceLoader: AVAssetResourceLoader,
         didCancel loadingRequest: AVAssetResourceLoadingRequest
     ) {
-        // 取消由播放器自己收尾，这里再 finish 会触发
-        // "finishLoadingWithError was sent to an instance that was already finished"
         debugLog("cancel offset=\(loadingRequest.dataRequest?.requestedOffset ?? -1)")
-        video.close()
     }
 
     private func debugLog(_ message: String) {
