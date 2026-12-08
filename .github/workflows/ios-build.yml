@@ -11,7 +11,9 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    # macos-14 / macos-15 在这台账号上会被映射到 arm64 配置（"macos-14-arm64-us-default is not
+    # supported"）直接被取消，只有 Intel 版 runner 可用。
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
