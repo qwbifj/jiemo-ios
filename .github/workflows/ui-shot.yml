@@ -43,18 +43,36 @@ jobs:
           APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" | head -1)
           echo "APP=$APP"
           xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch "$UDID" com.jiemo.drama
-          sleep 8
+
+          echo "==== 启动（带 console，崩溃信息会打在下面）===="
+          (xcrun simctl launch --console-pty "$UDID" com.jiemo.drama > launch.log 2>&1 &) || true
+          sleep 10
+          cat launch.log || true
+
+          echo "==== 进程是否还活着 ===="
+          xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i jiemo || echo "进程不在"
+
+          echo "==== 崩溃报告 ===="
+          ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5 || true
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/JieMoTV* 2>/dev/null | head -2); do
+            echo "---- $f"
+            head -120 "$f"
+          done
+
+          echo "==== 应用日志 ===="
+          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "JieMoTV"' --style compact 2>/dev/null | tail -80 || true
+
           xcrun simctl io "$UDID" screenshot home-1.png
-          sleep 5
+          sleep 4
           xcrun simctl io "$UDID" screenshot home-2.png
-          ls -la *.png
-          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "JieMoTV"' --style compact 2>/dev/null | tail -60 || true
+          ls -la *.png launch.log 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ui-shots
-          path: "*.png"
+          path: |
+            *.png
+            launch.log
           if-no-files-found: warn
           retention-days: 14
