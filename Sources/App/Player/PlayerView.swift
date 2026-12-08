@@ -748,7 +748,6 @@ private struct MorePanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(TopRoundedShape().fill(Theme.bgSheet))
             }
-            }
         }
         .ignoresSafeArea(edges: .bottom)
         .frame(width: UIScreen.main.bounds.width, height: UIScreen.main.bounds.height)
