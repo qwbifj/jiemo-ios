@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 剧场排序：对照 TheaterPage.kt 的 load()（热度 / 集数 / 组合，客户端合并）。
 //
@@ -52,13 +52,8 @@ enum TheaterSorting {
                 heatOf[series.id] = heatValue(series.badge)
             }
             var shelf: [String: Series] = [:]
-            var order: [String] = []
-            for p in 1...5 {
-                let items = (try? repo.home(page: p, type: type).items) ?? []
-                for series in items {
-                    if shelf[series.id] == nil { order.append(series.id) }
-                    shelf[series.id] = series
-                }
+            for series in fetchPages(repo: repo, pages: 1...5, type: type) {
+                shelf[series.id] = series
             }
             let rows = hot.filter { series in
                 guard let shelved = shelf[series.id] else { return false }
@@ -89,9 +84,8 @@ enum TheaterSorting {
 
         if sort.episodes {
             var shelf: [String: Series] = [:]
-            for p in 1...3 {
-                let items = (try? repo.home(page: p, type: type).items) ?? []
-                for series in items { shelf[series.id] = series }
+            for series in fetchPages(repo: repo, pages: 1...3, type: type) {
+                shelf[series.id] = series
             }
             let rows = shelf.values.filter { episodeCount($0) > 0 }
             return rows.sorted {
@@ -101,5 +95,32 @@ enum TheaterSorting {
         }
 
         return try repo.home(page: page, type: type).items
+    }
+
+    /// 并发拉多页货架，再按页码顺序拼起来（串行拉要十几秒，用户等不起）
+    private static func fetchPages(repo: ContentRepository, pages: ClosedRange<Int>, type: ContentType) -> [Series] {
+        let queue = DispatchQueue(label: "com.jiemo.theater.pages", attributes: .concurrent)
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var collected: [Int: [Series]] = [:]
+
+        for page in pages {
+            group.enter()
+            queue.async {
+                defer { group.leave() }
+                if let items = try? repo.home(page: page, type: type).items {
+                    lock.lock()
+                    collected[page] = items
+                    lock.unlock()
+                }
+            }
+        }
+        _ = group.wait(timeout: .now() + 30)
+
+        var rows: [Series] = []
+        for page in pages {
+            rows.append(contentsOf: collected[page] ?? [])
+        }
+        return rows
     }
 }
