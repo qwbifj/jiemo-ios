@@ -12,6 +12,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Typecheck core (no linking)
+        run: |
+          set -o pipefail
+          swiftc -typecheck \
+            Sources/Core/Support/*.swift \
+            Sources/Core/Models.swift \
+            Sources/Core/Signing/*.swift \
+            Sources/Core/Repo/*.swift \
+            Sources/Core/MediaCrypto.swift \
+            Sources/Core/RemoteVideo.swift \
+            Sources/Core/VideoResourceLoader.swift \
+            2>&1 | tee typecheck.log
+
       - name: Compile and run oracle
         run: |
           set -o pipefail

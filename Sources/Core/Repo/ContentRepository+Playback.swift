@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 逐行对照 core/ContentRepository.kt 的**播放/取址**部分 + core/V5Playback.kt。
 //
@@ -1414,7 +1414,7 @@ extension ContentRepository {
     /// 签名在这里做而不是光靠 `Signer.sign`，是因为接口要求注册身份同时出现在 query 里
     /// 和签名里面。
     func signedPlaybackText(_ host: String, _ device: [String: String], _ body: [UInt8]) throws -> String {
-        let signed = signer.sign("https://\(host)/novel/player/multi_video_model/v1/", device, body)
+        let signed = signer.sign("https://\(host)/novel/player/multi_video_model/v1/", device, body: body)
         return try addressLookup { client in
             let response = try client.send("POST", signed.url, headers: signed.headers,
                                            body: Data(body), timeout: Self.ADDRESS_CALL_TIMEOUT)
@@ -1593,7 +1593,7 @@ extension ContentRepository {
         DispatchQueue.concurrentPerform(iterations: size) { index in
             let answer: SignedAnswer
             do {
-                let signed = signer.sign(Self.VIDEO_MODEL_API, VendorConstants.newDevice(), payload)
+                let signed = signer.sign(Self.VIDEO_MODEL_API, VendorConstants.newDevice(), body: payload)
                 let body = try text(signed.url, signed: signed, timeout: Self.ADDRESS_CALL_TIMEOUT)
                 answer = SignedAnswer(body: body, failure: nil)
             } catch {

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 逐行对照 core/ContentRepository.kt 的**非播放**部分（原文件 1811 行）。
 // 播放/取址/设备注册/降级链在 `ContentRepository+Playback.swift`。
@@ -782,7 +782,7 @@ final class ContentRepository {
         var dev = VendorConstants.newDevice()
         dev["book_id"] = bookId
         dev["need_version"] = "true"
-        let signed = signer.sign("https://\(host)/reading/bookapi/directory/all_items/v/", dev, nil)
+        let signed = signer.sign("https://\(host)/reading/bookapi/directory/all_items/v/", dev, body: nil)
         return try addressLookup { client in
             let response = try client.send("GET", signed.url, headers: signed.headers,
                                            timeout: Self.ADDRESS_CALL_TIMEOUT)
