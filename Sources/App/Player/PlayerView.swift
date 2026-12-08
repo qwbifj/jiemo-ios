@@ -155,6 +155,8 @@ struct PlayerView: View {
                     MorePanel(quality: Store.shared.quality,
                               autoNext: autoNext,
                               fill: fillScreen,
+                              reserved: app.isReserved(session.series),
+                              onReserve: { app.toggleReservation(session.series) },
                               onQuality: { session.changeQuality($0) },
                               onAutoNext: { value in
                                   autoNext = value
@@ -667,6 +669,8 @@ private struct MorePanel: View {
     let quality: Int
     let autoNext: Bool
     let fill: Bool
+    let reserved: Bool
+    let onReserve: () -> Void
     let onQuality: (Int) -> Void
     let onAutoNext: (Bool) -> Void
     let onFill: (Bool) -> Void
@@ -715,6 +719,20 @@ private struct MorePanel: View {
 
                 toggleRow("自动连播", on: autoNext) { onAutoNext(!autoNext) }
                 toggleRow("铺满屏幕", on: fill) { onFill(!fill) }
+                Button(action: onReserve) {
+                    HStack {
+                        Text(reserved ? "已预约下一季 · 点此取消" : "预约下一季")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.txt2)
+                        Spacer()
+                        Image(systemName: reserved ? "star.fill" : "star")
+                            .font(.system(size: 16))
+                            .foregroundStyle(reserved ? Theme.brand : Theme.txt3)
+                    }
+                    .frame(height: 40)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 18)
             .padding(.top, 18)

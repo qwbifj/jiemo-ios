@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 本地存储：对照 Android 的 Store.kt（SharedPreferences 文件名 jiemo）。
 // 读取全部走软转换：覆盖安装时旧键类型不同也不能崩。
@@ -120,6 +120,43 @@ final class Store {
     func historyEpisode(_ id: String) -> Int { int("hist_ep_\(id)") }
     func historyCover(_ id: String) -> String { string("cover_\(id)") }
 
+    // MARK: - 预约（下一季）
+
+    func isReserved(_ id: String) -> Bool { bool("reserve_\(id)") }
+
+    func reserve(_ id: String, title: String, cover: String, season: Int) {
+        defaults.set(true, forKey: "reserve_\(id)")
+        defaults.set(title, forKey: "reserve_name_\(id)")
+        defaults.set(cover, forKey: "reserve_cover_\(id)")
+        defaults.set(season, forKey: "reserve_season_\(id)")
+        defaults.set(Date().timeIntervalSince1970, forKey: "reserve_at_\(id)")
+    }
+
+    func unreserve(_ id: String) {
+        for key in ["reserve_\(id)", "reserve_name_\(id)", "reserve_cover_\(id)",
+                    "reserve_season_\(id)", "reserve_at_\(id)"] {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    func reservedSeason(_ id: String) -> Int { int("reserve_season_\(id)") }
+    func reservedName(_ id: String) -> String { string("reserve_name_\(id)") }
+    func reservedCover(_ id: String) -> String { string("reserve_cover_\(id)") }
+
+    var reservedIds: [String] {
+        defaults.dictionaryRepresentation().keys
+            .filter { $0.hasPrefix("reserve_") && !$0.hasPrefix("reserve_name_") && !$0.hasPrefix("reserve_cover_")
+                && !$0.hasPrefix("reserve_season_") && !$0.hasPrefix("reserve_at_") && !$0.hasPrefix("reserve_check") }
+            .map { String($0.dropFirst("reserve_".count)) }
+            .filter { bool("reserve_\($0)") }
+            .sorted { double("reserve_at_\($0)") > double("reserve_at_\($1)") }
+    }
+
+    /// 预约更新检查的节流时间戳（6 小时）
+    var reserveCheckedAt: Double {
+        get { double("reserve_check_at") }
+        set { defaults.set(newValue, forKey: "reserve_check_at") }
+    }
     // MARK: - 播放偏好
 
     var quality: Int {

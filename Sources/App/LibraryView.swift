@@ -133,7 +133,18 @@ struct LibraryView: View {
             }
             episodeLabels = labels
         case .reservations:
-            items = []
+            let ids = store.reservedIds
+            items = ids.map { id in
+                Series(id: id,
+                       title: store.reservedName(id).isEmpty ? "未知剧集" : store.reservedName(id),
+                       cover: store.reservedCover(id))
+            }
+            var labels: [String: String] = [:]
+            for id in ids {
+                let season = store.reservedSeason(id)
+                labels[id] = season > 0 ? "预约第 \(season) 季" : "已预约"
+            }
+            episodeLabels = labels
         }
     }
 }

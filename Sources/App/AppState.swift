@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 全局状态：仓库、本地存储、三个 tab 的列表状态、当前播放会话。
 //
@@ -219,6 +219,73 @@ final class AppState: ObservableObject {
         loadTheater(refresh: true)
     }
 
+    // MARK: - 预约下一季
+
+    @Published var hint: String?
+
+    private var hintItem: DispatchWorkItem?
+
+    func showHint(_ text: String) {
+        hint = text
+        hintItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            self?.hint = nil
+        }
+        hintItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: item)
+    }
+
+    func isReserved(_ series: Series) -> Bool { store.isReserved(series.id) }
+
+    func toggleReservation(_ series: Series) {
+        if store.isReserved(series.id) {
+            store.unreserve(series.id)
+            showHint("已取消预约")
+        } else {
+            let season = seasonNumber(series.title) ?? 1
+            store.reserve(series.id, title: series.title, cover: series.cover, season: season)
+            showHint("已预约，新季上线会在应用内提醒")
+        }
+    }
+
+    /// 预约更新检查：6 小时一次，查不到就跳过（启动路径上绝不能抛）
+    func checkReservedUpdates() {
+        let ids = store.reservedIds
+        guard !ids.isEmpty else { return }
+        let now = Date().timeIntervalSince1970
+        guard now - store.reserveCheckedAt >= 6 * 3600 else { return }
+        store.reserveCheckedAt = now
+
+        let repo = self.repo
+        let store = self.store
+        workQueue.async { [weak self] in
+            var updates: [String] = []
+            for id in ids {
+                let series = Series(id: id, title: store.reservedName(id), cover: store.reservedCover(id))
+                guard let seasons = try? repo.seasons(series: series), !seasons.isEmpty else { continue }
+                let top = seasons.map { $0.season }.max() ?? 0
+                guard top > store.reservedSeason(id) else { continue }
+                store.reserve(id, title: series.title, cover: series.cover, season: top)
+                updates.append(series.title)
+            }
+            guard !updates.isEmpty else { return }
+            DispatchQueue.main.async {
+                self?.showHint("预约更新：\(updates.joined(separator: "、")) 已上线新季")
+            }
+        }
+    }
+
+    // MARK: - 缓存
+
+    func clearCache() {
+        URLCache.shared.removeAllCachedResponses()
+        CoverCache.shared.clear()
+        let tmp = FileManager.default.temporaryDirectory
+        if let items = try? FileManager.default.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil) {
+            for url in items { try? FileManager.default.removeItem(at: url) }
+        }
+        showHint("缓存已清理")
+    }
     // MARK: - 播放
 
     func openSeries(_ series: Series) {

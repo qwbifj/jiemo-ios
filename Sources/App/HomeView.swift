@@ -77,7 +77,10 @@ struct HomeView: View {
             }
         }
         .refreshable { app.loadHome(refresh: true) }
-        .onAppear { app.loadHome() }
+        .onAppear {
+            app.loadHome()
+            app.checkReservedUpdates()
+        }
     }
 
     private var header: some View {

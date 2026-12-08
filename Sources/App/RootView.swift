@@ -50,7 +50,20 @@ struct RootView: View {
                     .transition(.opacity)
                     .zIndex(20)
             }
+
+            if let hint = app.hint {
+                Text(hint)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(Capsule().fill(Color.black.opacity(0.78)))
+                    .padding(.bottom, 120)
+                    .zIndex(30)
+                    .transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 0.2), value: app.hint)
         .preferredColorScheme(.dark)
     }
 

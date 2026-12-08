@@ -163,6 +163,9 @@ struct MineView: View {
             entryRow("观看历史", detail: "\(historyIds.count) 部") {
                 app.overlay = .library(.history)
             }
+            entryRow("我的预约", detail: "\(Store.shared.reservedIds.count) 部") {
+                app.overlay = .library(.reservations)
+            }
             entryRow("下载管理", detail: "\(DownloadManager.shared.items.count) 集") {
                 app.overlay = .downloads
             }
@@ -230,6 +233,24 @@ struct MineView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 48)
+
+            Button {
+                app.clearCache()
+            } label: {
+                HStack {
+                    Text("清除缓存")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.txt2)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.txt3)
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 48)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.bgCard))
         .padding(.horizontal, 16)

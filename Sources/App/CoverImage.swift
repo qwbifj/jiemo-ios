@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 封面加载：内存缓存 + 4 路并发（对照 Android 的 Covers）。
 //
@@ -13,6 +13,10 @@ final class CoverCache {
 
     private init() {
         cache.countLimit = 200
+    }
+
+    func clear() {
+        cache.removeAllObjects()
     }
 
     func cached(_ url: String) -> UIImage? {
