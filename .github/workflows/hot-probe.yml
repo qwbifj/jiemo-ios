@@ -1,4 +1,4 @@
-name: hot-probe
+﻿name: hot-probe
 
 # 用线上保存的热榜 HTML 验证 HotRank 解析器（不用联网）。
 on:
@@ -18,7 +18,7 @@ jobs:
             Sources/Core/Support/*.swift \
             Sources/Core/Models.swift \
             Sources/Core/Signing/*.swift \
-            Sources/Core/Repo/*.swift \
+            Sources/Core/Repo/*.swift \n            Sources/Core/MediaCrypto.swift \n            Sources/Core/RemoteVideo.swift \
             Tests/HotRankProbe/main.swift \
             -o /tmp/hotprobe 2>&1 | tail -20
 
