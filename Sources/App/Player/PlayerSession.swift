@@ -209,6 +209,14 @@ final class PlayerSession: ObservableObject {
         playing = engine.isPlaying
     }
 
+    /// 换清晰度：从当前进度重新取流
+    func changeQuality(_ quality: Int) {
+        guard quality != store.quality else { return }
+        store.quality = quality
+        pendingResume = max(0, engine.currentTime)
+        playCurrent()
+    }
+
     func next() {
         guard index + 1 < episodes.count else { return }
         index += 1

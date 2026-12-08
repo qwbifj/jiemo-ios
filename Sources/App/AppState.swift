@@ -61,7 +61,10 @@ final class AppState: ObservableObject {
     @Published var theater = FeedState()
     @Published var homeType: ContentType = .short
     @Published var theaterType: ContentType = .short
+    @Published var theaterSort = TheaterSort()
     @Published var overlay: AppOverlay = .none
+    /// 截图调试用：进入剧场后自动弹出排序面板
+    @Published var autoShowSort = false
     @Published var playerSession: PlayerSession?
 
     private init() {
@@ -71,6 +74,10 @@ final class AppState: ObservableObject {
         if arguments.contains("-open-favorites") { overlay = .library(.favorites) }
         if arguments.contains("-open-history") { overlay = .library(.history) }
         if arguments.contains("-open-downloads") { overlay = .downloads }
+        if arguments.contains("-open-theater") { tab = .theater }
+        if arguments.contains("-sort-heat") { theaterSort = TheaterSort(heat: true) }
+        if arguments.contains("-sort-both") { theaterSort = TheaterSort(heat: true, episodes: true) }
+        if arguments.contains("-open-sort") { autoShowSort = true }
         if arguments.contains("-downloads-after") {
             // 截图脚本用：先播 + 下载，过一会儿自动切到下载管理页
             DispatchQueue.main.asyncAfter(deadline: .now() + 24) { [weak self] in
@@ -163,21 +170,32 @@ final class AppState: ObservableObject {
 
     func loadTheater(refresh: Bool = false) {
         guard !theater.loading else { return }
-        if !refresh && theater.loaded { return }
+        if !refresh && theater.loaded && theaterSort.isDefault { return }
         let nextPage = refresh ? 1 : theater.page + 1
         theater.loading = true
-        let route: Route = theaterType == .comic ? .comicDrama : .realDrama
+        let type = theaterType
+        let sort = theaterSort
         workQueue.async { [weak self] in
             guard let self else { return }
             do {
-                let page = try self.repo.routePage(page: nextPage, route: route)
+                let items: [Series]
+                let hasMore: Bool
+                if sort.isDefault {
+                    let page = try self.repo.routePage(page: nextPage,
+                                                      route: type == .comic ? .comicDrama : .realDrama)
+                    items = page.items
+                    hasMore = page.hasMore
+                } else {
+                    items = try TheaterSorting.build(repo: self.repo, type: type, sort: sort, page: 1)
+                    hasMore = false
+                }
                 DispatchQueue.main.async {
-                    var items = refresh ? page.items : self.theater.items + page.items
+                    var rows = refresh ? items : self.theater.items + items
                     var seen = Set<String>()
-                    items = items.filter { seen.insert($0.id).inserted }
-                    self.theater.items = items
+                    rows = rows.filter { seen.insert($0.id).inserted }
+                    self.theater.items = rows
                     self.theater.page = nextPage
-                    self.theater.hasMore = page.hasMore
+                    self.theater.hasMore = hasMore
                     self.theater.loading = false
                     self.theater.loaded = true
                     self.theater.error = nil
@@ -190,6 +208,13 @@ final class AppState: ObservableObject {
                 }
             }
         }
+    }
+
+    func switchTheaterSort(_ sort: TheaterSort) {
+        guard sort != theaterSort else { return }
+        theaterSort = sort
+        theater = FeedState()
+        loadTheater(refresh: true)
     }
 
     // MARK: - 播放

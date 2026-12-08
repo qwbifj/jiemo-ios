@@ -17,6 +17,9 @@ struct PlayerView: View {
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
     @State private var favorite = false
+    @State private var showMore = false
+    @State private var fillScreen = false
+    @State private var autoNext = true
     @ObservedObject private var downloads = DownloadManager.shared
 
     private var episodeTitle: String {
@@ -28,7 +31,7 @@ struct PlayerView: View {
             ZStack {
                 Color.black.ignoresSafeArea()
 
-                VideoSurface(player: session.engine.player)
+                VideoSurface(player: session.engine.player, fill: fillScreen)
                     .ignoresSafeArea()
                     .offset(y: dragOffset)
 
@@ -112,6 +115,21 @@ struct PlayerView: View {
                 if showEpisodes {
                     EpisodePanel(session: session, onClose: { showEpisodes = false })
                 }
+                if showMore {
+                    MorePanel(quality: Store.shared.quality,
+                              autoNext: autoNext,
+                              fill: fillScreen,
+                              onQuality: { session.changeQuality($0) },
+                              onAutoNext: { value in
+                                  autoNext = value
+                                  Store.shared.autoNext = value
+                              },
+                              onFill: { value in
+                                  fillScreen = value
+                                  Store.shared.fillScreen = value
+                              },
+                              onClose: { showMore = false })
+                }
                 if showSpeed {
                     SpeedPanel(current: session.speed,
                                onPick: { session.setSpeed($0); showSpeed = false },
@@ -123,6 +141,8 @@ struct PlayerView: View {
         .statusBar(hidden: true)
         .onAppear {
             favorite = Store.shared.isFavorite(session.series.id)
+            fillScreen = Store.shared.fillScreen
+            autoNext = Store.shared.autoNext
             hideControlsSoon()
         }
         .onDisappear {
@@ -189,6 +209,16 @@ struct PlayerView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(Capsule().fill(Color.white.opacity(0.18)))
+            }
+
+            Button {
+                showMore = true
+                showControls()
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 30, height: 38)
+                    .contentShape(Rectangle())
             }
         }
         .foregroundStyle(.white)
@@ -513,5 +543,86 @@ private struct PlayerPillButtonStyle: ButtonStyle {
                 Capsule().fill(filled ? Theme.brand : Color.white.opacity(0.16))
             )
             .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+// MARK: - 更多面板（清晰度 / 自动连播 / 铺满画面）
+
+private struct MorePanel: View {
+    let quality: Int
+    let autoNext: Bool
+    let fill: Bool
+    let onQuality: (Int) -> Void
+    let onAutoNext: (Bool) -> Void
+    let onFill: (Bool) -> Void
+    let onClose: () -> Void
+
+    private let qualities = [1080, 720, 480, 360]
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("更多")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button("完成", action: onClose)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Theme.brand)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("清晰度")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.txt3)
+                    HStack(spacing: 8) {
+                        ForEach(qualities, id: \.self) { value in
+                            Button {
+                                onQuality(value)
+                            } label: {
+                                Text("\(value)P")
+                                    .font(.system(size: 13, weight: value == quality ? .bold : .regular))
+                                    .foregroundStyle(value == quality ? Color.black : Color.white)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 38)
+                                    .background(RoundedRectangle(cornerRadius: 9)
+                                        .fill(value == quality ? Theme.brand : Theme.bgControl))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                toggleRow("自动连播", on: autoNext) { onAutoNext(!autoNext) }
+                toggleRow("铺满屏幕", on: fill) { onFill(!fill) }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 34)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(TopRoundedShape().fill(Theme.bgSheet).ignoresSafeArea(edges: .bottom))
+        }
+    }
+
+    private func toggleRow(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.txt2)
+                Spacer()
+                Image(systemName: on ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 17))
+                    .foregroundStyle(on ? Theme.brand : Theme.txt3)
+            }
+            .frame(height: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

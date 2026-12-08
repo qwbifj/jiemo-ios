@@ -9,6 +9,7 @@ import SwiftUI
 struct VideoSurface: UIViewRepresentable {
 
     let player: AVPlayer
+    var fill: Bool = false
 
     final class LayerView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
@@ -40,5 +41,6 @@ struct VideoSurface: UIViewRepresentable {
         if view.playerLayer.player !== player {
             view.playerLayer.player = player
         }
+        view.playerLayer.videoGravity = fill ? .resizeAspectFill : .resizeAspect
     }
 }
