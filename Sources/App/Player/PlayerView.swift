@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-only
+﻿// SPDX-License-Identifier: GPL-3.0-only
 //
 // 播放页：全屏画面 + 顶部栏 + 中央播放键 + 底部进度/选集 + 竖滑换集。
 //
@@ -28,22 +28,24 @@ struct PlayerView: View {
 
     var body: some View {
         GeometryReader { geo in
+            let pageHeight = geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
+            let pageWidth = geo.size.width
             ZStack {
                 Color.black.ignoresSafeArea()
 
                 // 三块画面竖向排列：上一集 / 当前 / 下一集（拖拽时整体位移）
                 ZStack {
                     VideoSurface(player: session.prevEngine.player, fill: fillScreen)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .offset(y: -geo.size.height + dragOffset)
+                        .frame(width: pageWidth, height: pageHeight)
+                        .offset(y: -pageHeight + dragOffset)
 
                     VideoSurface(player: session.engine.player, fill: fillScreen)
-                        .frame(width: geo.size.width, height: geo.size.height)
+                        .frame(width: pageWidth, height: pageHeight)
                         .offset(y: dragOffset)
 
                     VideoSurface(player: session.nextEngine.player, fill: fillScreen)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .offset(y: geo.size.height + dragOffset)
+                        .frame(width: pageWidth, height: pageHeight)
+                        .offset(y: pageHeight + dragOffset)
                 }
                 .ignoresSafeArea()
 
@@ -58,7 +60,7 @@ struct PlayerView: View {
                                 dragOffset = value.translation.height
                             }
                             .onEnded { value in
-                                let height = geo.size.height
+                                let height = pageHeight
                                 let dy = value.translation.height
                                 let velocity = value.predictedEndTranslation.height
                                 let goingNext = dy < -80 || velocity < -260
