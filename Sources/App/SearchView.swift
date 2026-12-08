@@ -170,22 +170,23 @@ struct SearchView: View {
         submitted = trimmed
         loading = true
         error = nil
-        app.workQueue.async { [weak self] in
-            guard let self else { return }
+        let repo = app.repo
+        let queue = app.workQueue
+        queue.async {
             do {
-                let page = try self.app.repo.search(keyword: trimmed, page: 1, type: .short, local: nil)
+                let page = try repo.search(keyword: trimmed, page: 1, type: .short, local: nil)
                 DispatchQueue.main.async {
-                    self.loading = false
-                    self.results = page.items
+                    loading = false
+                    results = page.items
                     if page.items.isEmpty {
-                        self.error = "没有找到「\(trimmed)」"
+                        error = "没有找到「\(trimmed)」"
                     }
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.loading = false
-                    self.results = []
-                    self.error = (error as? LocalizedError)?.errorDescription ?? "搜索失败"
+                    loading = false
+                    results = []
+                    error = (error as? LocalizedError)?.errorDescription ?? "搜索失败"
                 }
             }
         }
