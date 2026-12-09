@@ -142,6 +142,11 @@ struct DownloadedEpisodesView: View {
                                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bgControl))
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("删除本集", role: .destructive) {
+                                    downloads.delete(item)
+                                }
+                            }
                         }
                     }
                     .padding(.horizontal, 16)

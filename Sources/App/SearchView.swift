@@ -30,9 +30,14 @@ struct SearchView: View {
 
                 ScrollView {
                     if loading {
-                        ProgressView().tint(Theme.brand)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 80)
+                        VStack(spacing: 10) {
+                            ProgressView().tint(Theme.brand)
+                            Text("搜索中…（站方接口较慢，请稍候）")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.txt3)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 80)
                     } else if let errorText {
                         ErrorView(message: errorText) { runSearch(submitted, force: true) }
                     } else if results.isEmpty {
